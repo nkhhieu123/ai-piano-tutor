@@ -90,8 +90,10 @@ export default function HomePage() {
         <TransportControls
           state={player.state}
           disabled={!canPlay}
+          rate={player.rate}
           onToggle={player.toggle}
           onRestart={() => void player.restart()}
+          onRateChange={player.setRate}
         />
       </Toolbar>
       {error && (

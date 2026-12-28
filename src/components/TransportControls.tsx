@@ -1,10 +1,13 @@
 import type { PlaybackState } from '../services/audio/midiPlayer'
+import { MAX_RATE, MIN_RATE } from '../services/audio/midiPlayer'
 
 interface TransportControlsProps {
   state: PlaybackState
   disabled: boolean
+  rate: number
   onToggle: () => void
   onRestart: () => void
+  onRateChange: (rate: number) => void
 }
 
 const MAIN_LABEL: Record<PlaybackState, string> = {
@@ -28,8 +31,10 @@ const STATE_TEXT: Record<PlaybackState, string> = {
 export default function TransportControls({
   state,
   disabled,
+  rate,
   onToggle,
   onRestart,
+  onRateChange,
 }: TransportControlsProps) {
   const iconBtn =
     'flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40'
@@ -58,6 +63,23 @@ export default function TransportControls({
       >
         <span aria-hidden>⏮</span>
       </button>
+
+      <label className="flex items-center gap-2 text-xs text-slate-400">
+        Tốc độ
+        <input
+          type="range"
+          aria-label="Tốc độ phát"
+          min={MIN_RATE}
+          max={MAX_RATE}
+          step={0.05}
+          value={rate}
+          onChange={(e) => onRateChange(Number(e.target.value))}
+          onDoubleClick={() => onRateChange(1)}
+          title="Nhấp đúp để về 100%"
+          className="w-20 accent-sky-400"
+        />
+        <span className="w-10 tabular-nums text-slate-200">{Math.round(rate * 100)}%</span>
+      </label>
 
       <span aria-live="polite" data-testid="playback-state" className="hidden w-24 text-xs text-slate-400 2xl:inline">
         {STATE_TEXT[state]}

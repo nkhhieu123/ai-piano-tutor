@@ -8,6 +8,7 @@ import type { Song } from '../types'
 export function useMidiPlayer(song: Song | null) {
   const [state, setState] = useState<PlaybackState>(midiPlayer.getState())
   const [currentTime, setCurrentTime] = useState(midiPlayer.getCurrentTime())
+  const [rate, setRateState] = useState(midiPlayer.getRate())
   const [error, setError] = useState<string | null>(null)
 
   useEffect(
@@ -15,6 +16,7 @@ export function useMidiPlayer(song: Song | null) {
       midiPlayer.subscribe((snap) => {
         setState(snap.state)
         setCurrentTime(snap.position)
+        setRateState(snap.rate)
       }),
     [],
   )
@@ -47,6 +49,7 @@ export function useMidiPlayer(song: Song | null) {
   const pause = useCallback(() => midiPlayer.pause(), [])
   const stop = useCallback(() => midiPlayer.stop(), [])
   const seek = useCallback((time: number) => midiPlayer.seek(time), [])
+  const setRate = useCallback((value: number) => midiPlayer.setRate(value), [])
 
   /** Phát / tạm dừng / tiếp tục tuỳ trạng thái hiện tại. */
   const toggle = useCallback(() => {
@@ -60,6 +63,7 @@ export function useMidiPlayer(song: Song | null) {
     state,
     currentTime,
     duration: song?.duration ?? 0,
+    rate,
     error,
     play,
     pause,
@@ -68,5 +72,6 @@ export function useMidiPlayer(song: Song | null) {
     stop,
     toggle,
     seek,
+    setRate,
   }
 }

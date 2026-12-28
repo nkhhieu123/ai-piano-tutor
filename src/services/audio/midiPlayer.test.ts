@@ -1,6 +1,6 @@
 import { makeNote } from '../../test/fixtures'
 import { sortNotes } from '../music/noteQueries'
-import { buildEvents, MidiPlayer, type NoteOutput } from './midiPlayer'
+import { buildEvents, MAX_RATE, MidiPlayer, MIN_RATE, type NoteOutput } from './midiPlayer'
 
 interface Ev {
   type: 'on' | 'off'
@@ -98,6 +98,36 @@ describe('MidiPlayer', () => {
     player.restart()
     expect(player.getCurrentTime()).toBeCloseTo(0)
     expect(ons().at(-1)!.midi).toBe(60)
+  })
+
+  it('tốc độ 0.5×: bài chạy chậm gấp đôi, nốt được lên lịch giãn ra', () => {
+    const { player, ons, advance } = setup()
+    player.setRate(0.5)
+    player.play()
+    advance(1)
+    expect(player.getCurrentTime()).toBeCloseTo(0.5)
+    expect(ons()[1].midi).toBe(64)
+    expect(ons()[1].time - ons()[0].time).toBeCloseTo(1)
+  })
+
+  it('đổi tốc độ khi đang phát giữ nguyên vị trí', () => {
+    const { player, advance } = setup()
+    player.play()
+    advance(0.5)
+    player.setRate(2)
+    expect(player.getCurrentTime()).toBeCloseTo(0.5)
+    advance(0.25)
+    expect(player.getCurrentTime()).toBeCloseTo(1)
+  })
+
+  it('giới hạn tốc độ', () => {
+    const { player } = setup()
+    player.setRate(10)
+    expect(player.getRate()).toBe(MAX_RATE)
+    player.setRate(0)
+    expect(player.getRate()).toBe(MIN_RATE)
+    player.setRate(Number.NaN)
+    expect(player.getRate()).toBe(1)
   })
 
   it('không phát khi chưa có bài', () => {

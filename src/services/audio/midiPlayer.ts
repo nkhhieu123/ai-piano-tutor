@@ -16,6 +16,7 @@ export interface PlayerSnapshot {
   state: PlaybackState
   position: number
   duration: number
+  rate: number
 }
 
 export interface MidiPlayerOptions {
@@ -26,6 +27,9 @@ export interface MidiPlayerOptions {
   /** Độ trễ khi bắt đầu để không lỡ nốt đầu tiên (giây) */
   startDelay?: number
 }
+
+export const MIN_RATE = 0.25
+export const MAX_RATE = 2
 
 interface ScheduledEvent {
   time: number
@@ -56,12 +60,17 @@ function firstEventAtOrAfter(events: readonly ScheduledEvent[], time: number): n
   return lo
 }
 
+function clampRate(rate: number): number {
+  if (!Number.isFinite(rate)) return 1
+  return Math.min(Math.max(rate, MIN_RATE), MAX_RATE)
+}
+
 /**
  * Trình phát MIDI dùng bộ lập lịch "lookahead": định kỳ lên lịch các sự kiện
  * sắp tới theo đồng hồ AudioContext, nên thời gian phát chính xác kể cả khi
  * luồng chính bận. Vị trí phát được suy ra từ đồng hồ âm thanh:
  *
- *   songTime = songAnchor + (ctxNow − ctxAnchor)
+ *   songTime = songAnchor + (ctxNow − ctxAnchor) × rate
  */
 export class MidiPlayer {
   private events: ScheduledEvent[] = []
@@ -70,6 +79,7 @@ export class MidiPlayer {
   private state: PlaybackState = 'idle'
   /** Vị trí (giây trong bài) khi không phát */
   private position = 0
+  private rate = 1
   private ctxAnchor = 0
   private songAnchor = 0
   private nextIndex = 0
@@ -106,15 +116,19 @@ export class MidiPlayer {
     return this.duration
   }
 
+  getRate(): number {
+    return this.rate
+  }
+
   /** Vị trí hiện tại (giây trong bài), giới hạn trong [0, duration]. */
   getCurrentTime(): number {
     if (this.state !== 'playing') return this.position
-    const t = this.songAnchor + (this.output.now() - this.ctxAnchor)
+    const t = this.songAnchor + (this.output.now() - this.ctxAnchor) * this.rate
     return Math.min(Math.max(t, this.songAnchor), this.duration)
   }
 
   getSnapshot(): PlayerSnapshot {
-    return { state: this.state, position: this.getCurrentTime(), duration: this.duration }
+    return { state: this.state, position: this.getCurrentTime(), duration: this.duration, rate: this.rate }
   }
 
   subscribe(listener: Listener): () => void {
@@ -171,6 +185,22 @@ export class MidiPlayer {
     this.emit()
   }
 
+  /** Đổi tốc độ phát (0.25×–2×), giữ nguyên vị trí hiện tại. */
+  setRate(rate: number): void {
+    const next = clampRate(rate)
+    if (next === this.rate) return
+    if (this.state === 'playing') {
+      // Đặt lại mốc đồng bộ tại thời điểm hiện tại (trừ khi vẫn đang trong độ trễ khởi động).
+      const now = this.output.now()
+      if (now > this.ctxAnchor) {
+        this.songAnchor = this.getCurrentTime()
+        this.ctxAnchor = now
+      }
+    }
+    this.rate = next
+    this.emit()
+  }
+
   dispose(): void {
     this.halt()
     this.listeners.clear()
@@ -198,12 +228,12 @@ export class MidiPlayer {
   }
 
   private toCtxTime(songTime: number): number {
-    return this.ctxAnchor + (songTime - this.songAnchor)
+    return this.ctxAnchor + (songTime - this.songAnchor) / this.rate
   }
 
   private tick() {
     const now = this.output.now()
-    const horizon = this.songAnchor + (now + this.lookahead - this.ctxAnchor)
+    const horizon = this.songAnchor + (now + this.lookahead - this.ctxAnchor) * this.rate
     while (this.nextIndex < this.events.length && this.events[this.nextIndex].time < horizon) {
       const ev = this.events[this.nextIndex++]
       const at = Math.max(this.toCtxTime(ev.time), now)

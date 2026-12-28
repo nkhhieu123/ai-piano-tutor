@@ -87,7 +87,7 @@ describe('App', () => {
     expect(screen.getByRole('img', { name: 'Piano Roll: 122 nốt' })).toBeInTheDocument()
   })
 
-  it('Play / Pause / Resume / Restart', async () => {
+  it('Play / Pause / Resume / Restart và tốc độ', async () => {
     render(<App />)
     await screen.findByRole('img', { name: /Piano Roll/ })
     fireEvent.click(screen.getByRole('button', { name: 'Phát' }))
@@ -99,6 +99,9 @@ describe('App', () => {
     expect(screen.getByTestId('playback-state')).toHaveTextContent('Đã tạm dừng')
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
     await screen.findByRole('button', { name: 'Tạm dừng' })
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Tốc độ phát' }), { target: { value: '0.5' } })
+    expect(screen.getByText('50%')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Phát lại từ đầu' }))
     await waitFor(() => expect(screen.getByRole('slider', { name: 'Tiến độ bài nhạc' })).toHaveAttribute('aria-valuenow', '0'))
