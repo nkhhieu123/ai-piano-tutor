@@ -6,10 +6,10 @@ export const DEFAULT_PIXELS_PER_SECOND = 160
 /** Khoảng cách từ vạch thời điểm cần chơi tới đáy Piano Roll (px). */
 export const HIT_LINE_OFFSET = 28
 
-export const NOTE_COLORS: Record<Hand, { fill: string; border: string }> = {
-  right: { fill: '#16a34a', border: '#14532d' },
-  left: { fill: '#ea8a0c', border: '#7c2d12' },
-  unknown: { fill: '#0284c7', border: '#0c4a6e' },
+export const NOTE_COLORS: Record<Hand, { fill: string; active: string; border: string }> = {
+  right: { fill: '#16a34a', active: '#4ade80', border: '#14532d' },
+  left: { fill: '#ea8a0c', active: '#fbbf24', border: '#7c2d12' },
+  unknown: { fill: '#0284c7', active: '#38bdf8', border: '#0c4a6e' },
 }
 
 export interface Viewport {
@@ -130,8 +130,9 @@ export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions):
   for (const note of visible) {
     const rect = noteRect(note, layout, vp)
     if (!rect) continue
+    const active = note.startTime <= vp.currentTime && vp.currentTime < note.startTime + note.duration
     const colors = NOTE_COLORS[note.hand]
-    ctx.fillStyle = colors.fill
+    ctx.fillStyle = active ? colors.active : colors.fill
     roundRect(ctx, rect, 4)
     ctx.fill()
     ctx.strokeStyle = colors.border
@@ -146,5 +147,12 @@ export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions):
     }
     drawn++
   }
+
+  // Vạch ngang đánh dấu thời điểm cần chơi.
+  const hy = hitLineY(vp)
+  ctx.fillStyle = 'rgba(239, 68, 68, 0.15)'
+  ctx.fillRect(0, hy, width, height - hy)
+  ctx.fillStyle = '#ef4444'
+  ctx.fillRect(0, hy - 1, width, 2)
   return drawn
 }

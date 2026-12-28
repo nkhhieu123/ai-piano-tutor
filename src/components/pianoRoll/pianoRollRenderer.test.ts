@@ -57,11 +57,13 @@ describe('pianoRollRenderer', () => {
     expect(gridStep(100)).toBe(1)
   })
 
-  it('chỉ vẽ nốt trong khung nhìn', () => {
-        const ctx = new Proxy(
+  it('chỉ vẽ nốt trong khung nhìn và vẽ vạch cần chơi', () => {
+    const calls: string[] = []
+    const ctx = new Proxy(
       {},
       {
-        get: () => {
+        get: (_t, prop) => {
+          if (prop === 'fillRect') return (...a: number[]) => calls.push(`fillRect:${a.join(',')}`)
           return () => {}
         },
         set: () => true,
@@ -70,5 +72,6 @@ describe('pianoRollRenderer', () => {
     const notes = [makeNote(60, 0, 1), makeNote(62, 10, 1, 'left'), makeNote(64, 12, 1), makeNote(65, 40, 1)]
     const drawn = drawPianoRoll(ctx, { notes, layout, viewport: vp, maxDuration: 1 })
     expect(drawn).toBe(2)
+    expect(calls).toContain(`fillRect:0,${600 - HIT_LINE_OFFSET - 1},1040,2`)
   })
 })
