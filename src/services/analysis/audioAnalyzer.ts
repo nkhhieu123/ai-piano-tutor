@@ -1,0 +1,40 @@
+import { FrameAssembler } from './frameAssembler'
+import { HighPassFilter, NoiseGate, rmsOf, toDb } from './noiseFilter'
+
+export const FRAME_SIZE = 4096
+export const HOP_SIZE = 512
+/** Phần cuối khung dùng để đo mức tức thời (~21 ms ở 48 kHz) */
+export const SHORT_WINDOW = 1024
+
+/** Kết quả phân tích một khung. */
+export interface AnalysisFrame {
+  /** Thời điểm cuối khung, tính từ khi bắt đầu thu (giây) */
+  time: number
+  levelDb: number
+  noiseFloorDb: number
+  /** Có tín hiệu nổi trên nhiễu nền */
+  signal: boolean
+}
+
+/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu. */
+export class AudioAnalyzer {
+  private readonly highPass: HighPassFilter
+  private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
+  private readonly gate = new NoiseGate()
+  readonly sampleRate: number
+
+  constructor(sampleRate: number) {
+    this.sampleRate = sampleRate
+    this.highPass = new HighPassFilter(sampleRate)
+  }
+
+  push(samples: Float32Array, onFrame: (frame: AnalysisFrame) => void): void {
+    this.assembler.push(this.highPass.process(samples), (frame, start) => onFrame(this.analyze(frame, start)))
+  }
+
+  private analyze(frame: Float32Array, start: number): AnalysisFrame {
+    const levelDb = toDb(rmsOf(frame, FRAME_SIZE - SHORT_WINDOW))
+    const { floorDb, open } = this.gate.update(levelDb, HOP_SIZE / this.sampleRate)
+    return { time: (start + FRAME_SIZE) / this.sampleRate, levelDb, noiseFloorDb: floorDb, signal: open }
+  }
+}

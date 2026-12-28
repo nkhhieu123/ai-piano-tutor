@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import AnalysisPanel from '../components/AnalysisPanel'
 import AudioStatus from '../components/AudioStatus'
 import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
 import MicrophoneControl from '../components/MicrophoneControl'
@@ -12,6 +13,7 @@ import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRend
 import ProgressBar from '../components/ProgressBar'
 import SongControls from '../components/SongControls'
 import TransportControls from '../components/TransportControls'
+import { useAudioAnalysis } from '../hooks/useAudioAnalysis'
 import { useMicrophone } from '../hooks/useMicrophone'
 import { useMidiPlayer } from '../hooks/useMidiPlayer'
 import { useNoteGuide } from '../hooks/useNoteGuide'
@@ -37,6 +39,7 @@ function songSubtitle(song: Song | null): string {
 export default function HomePage() {
   const audio = usePianoAudio()
   const mic = useMicrophone()
+  const analysis = useAudioAnalysis(mic.status === 'on')
   const loader = useSongLoader()
   const { song } = loader
   const player = useMidiPlayer(song)
@@ -132,6 +135,7 @@ export default function HomePage() {
         </div>
       )}
       <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} />
+      {mic.status === 'on' && <AnalysisPanel frame={analysis} />}
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
         {song ? (
           <PianoRoll
