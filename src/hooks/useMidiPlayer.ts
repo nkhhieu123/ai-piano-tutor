@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import type { PlaybackState } from '../services/audio/midiPlayer'
 import { pianoSampler } from '../services/audio/pianoSampler'
 import { midiPlayer } from '../services/audio/player'
@@ -25,7 +25,8 @@ export function useMidiPlayer(song: Song | null) {
     [],
   )
 
-  useEffect(() => {
+  // Layout effect: khi bài vừa hiện lên thì trình phát đã sẵn sàng, bấm Phát ngay không bị bỏ lỡ.
+  useLayoutEffect(() => {
     midiPlayer.load(song?.notes ?? [], song?.duration ?? 0)
   }, [song])
 
