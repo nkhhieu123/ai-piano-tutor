@@ -7,7 +7,7 @@ interface MicrophoneControlProps {
   /** Mức tín hiệu 0..1 */
   rms: number
   peak: number
-  onStart: () => void
+  onToggle: () => void
 }
 
 const STATUS_TEXT: Record<MicStatus, string> = {
@@ -38,17 +38,17 @@ function MicIcon({ muted }: { muted: boolean }) {
   )
 }
 
-export default function MicrophoneControl({ status, deviceLabel, rms, peak, onStart }: MicrophoneControlProps) {
+export default function MicrophoneControl({ status, deviceLabel, rms, peak, onToggle }: MicrophoneControlProps) {
   const isOn = status === 'on'
   const busy = status === 'requesting'
   const unavailable = status === 'unavailable'
-  const label = 'Bật microphone'
+  const label = isOn ? 'Tắt microphone' : 'Bật microphone'
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <button
         type="button"
-        onClick={onStart}
-        disabled={unavailable || isOn || busy}
+        onClick={onToggle}
+        disabled={unavailable}
         aria-pressed={isOn}
         aria-label={label}
         title={deviceLabel ? `${label} (${deviceLabel})` : label}

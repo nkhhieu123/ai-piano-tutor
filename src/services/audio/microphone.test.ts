@@ -113,6 +113,30 @@ describe('MicrophoneService', () => {
     expect(f.hasPendingFrame()).toBe(true)
   })
 
+  it('tắt microphone: dừng track, đóng AudioContext, ngừng đọc', async () => {
+    const f = createFakes()
+    const mic = new MicrophoneService(f.deps)
+    const onFrame = vi.fn()
+    mic.onFrame(onFrame)
+    await mic.start()
+    mic.stop()
+    expect(mic.getState().status).toBe('off')
+    expect(f.track.stopped).toBe(true)
+    expect(f.context.close).toHaveBeenCalled()
+    expect(f.hasPendingFrame()).toBe(false)
+    expect(mic.readFrame()).toBeNull()
+    expect(onFrame).not.toHaveBeenCalled()
+  })
+
+  it('toggle bật/tắt', async () => {
+    const f = createFakes()
+    const mic = new MicrophoneService(f.deps)
+    await mic.toggle()
+    expect(mic.getState().status).toBe('on')
+    await mic.toggle()
+    expect(mic.getState().status).toBe('off')
+  })
+
   it('người dùng từ chối quyền', async () => {
     const f = createFakes()
     f.getUserMedia.mockRejectedValueOnce(new DOMException('Permission denied', 'NotAllowedError'))
@@ -151,6 +175,20 @@ describe('MicrophoneService', () => {
     await mic.start()
     expect(mic.getState()).toMatchObject({ status: 'error' })
     expect(mic.getState().error).toMatch(/Web Audio/)
+    expect(f.track.stopped).toBe(true)
+  })
+
+  it('tắt trong lúc đang chờ cấp quyền thì huỷ stream nhận được sau đó', async () => {
+    const f = createFakes()
+    let grant!: (s: MediaStream) => void
+    f.getUserMedia.mockImplementationOnce(() => new Promise((r) => (grant = r)))
+    const mic = new MicrophoneService(f.deps)
+    const pending = mic.start()
+    expect(mic.getState().status).toBe('requesting')
+    mic.stop()
+    grant({ getTracks: () => [f.track], getAudioTracks: () => [f.track] } as unknown as MediaStream)
+    await pending
+    expect(mic.getState().status).toBe('off')
     expect(f.track.stopped).toBe(true)
   })
 

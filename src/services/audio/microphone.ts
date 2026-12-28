@@ -173,10 +173,17 @@ export class MicrophoneService {
         video: false,
       })
     } catch (err) {
+      if (session !== this.session) return
       const { status, message } = describeMicError(err)
       this.setState({ status, error: message, deviceLabel: null, sampleRate: null })
       return
     }
+    if (session !== this.session) {
+      // Người dùng đã tắt trong lúc chờ cấp quyền.
+      stream.getTracks().forEach((t) => t.stop())
+      return
+    }
+
     try {
       const context = this.deps.createAudioContext()
       if (context.state === 'suspended') await context.resume()
@@ -235,6 +242,11 @@ export class MicrophoneService {
       deviceLabel: null,
       sampleRate: null,
     })
+  }
+
+  async toggle(): Promise<void> {
+    if (this.state.status === 'on' || this.state.status === 'requesting') this.stop()
+    else await this.start()
   }
 
   /** Đọc một khung tín hiệu ngay lập tức (null nếu mic tắt). */

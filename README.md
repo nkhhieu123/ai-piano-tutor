@@ -64,3 +64,11 @@ npm run dev                  # http://localhost:5173
 | **Thanh tiến độ / cuộn Piano Roll** | Tua tới vị trí bất kỳ |
 
 Khi hết bài, trình phát dừng ở cuối và nút chính chuyển thành **Phát lại**.
+
+## Microphone
+
+- Bấm biểu tượng micro trên thanh công cụ để bật/tắt. Lần đầu trình duyệt sẽ hỏi quyền truy cập.
+- Tín hiệu được đọc liên tục qua Web Audio API (`AnalyserNode`, 2048 mẫu/khung), chỉ dùng để phân tích,
+  không phát ra loa. Khử vọng/khử ồn/tự chỉnh mức của trình duyệt được tắt để giữ tín hiệu gốc.
+- Nếu từ chối quyền: ứng dụng hiển thị hướng dẫn mở lại quyền và nút **Thử lại**.
+- Microphone chỉ hoạt động trên `https://` hoặc `localhost`.

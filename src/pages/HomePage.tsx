@@ -85,7 +85,7 @@ export default function HomePage() {
               deviceLabel={mic.deviceLabel}
               rms={mic.level.rms}
               peak={mic.level.peak}
-              onStart={mic.start}
+              onToggle={mic.toggle}
             />
             <KeyRangeSelector value={rangeId} onChange={setRangeId} />
             <AudioStatus status={audio.status} error={audio.error} onRetry={audio.retry} />
@@ -123,7 +123,7 @@ export default function HomePage() {
           {mic.status !== 'unavailable' && (
             <button
               type="button"
-              onClick={mic.start}
+              onClick={mic.toggle}
               className="rounded border border-amber-400/50 px-2 py-0.5 hover:bg-amber-400/10"
             >
               Thử lại
