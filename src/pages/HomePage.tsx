@@ -10,6 +10,7 @@ import PianoRoll from '../components/pianoRoll/PianoRoll'
 import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRenderer'
 import ProgressBar from '../components/ProgressBar'
 import SongControls from '../components/SongControls'
+import { useMidiPlayer } from '../hooks/useMidiPlayer'
 import { useNoteGuide } from '../hooks/useNoteGuide'
 import { usePianoAudio } from '../hooks/usePianoAudio'
 import { useSongLoader } from '../hooks/useSongLoader'
@@ -33,19 +34,19 @@ export default function HomePage() {
   const audio = usePianoAudio()
   const loader = useSongLoader()
   const { song } = loader
+  const player = useMidiPlayer(song)
   const [rangeId, setRangeId] = useState(KEY_RANGE_PRESETS[0].id)
   const range = useMemo(
     () => (KEY_RANGE_PRESETS.find((p) => p.id === rangeId) ?? KEY_RANGE_PRESETS[0]).range,
     [rangeId],
   )
-  const [viewTime, setViewTime] = useState(0)
   const [pixelsPerSecond, setPixelsPerSecond] = useState(DEFAULT_PIXELS_PER_SECOND)
 
   const notes = song?.notes ?? NO_NOTES
-  const guide = useNoteGuide(notes, viewTime)
+  const guide = useNoteGuide(notes, player.currentTime)
   const beatSeconds = song ? (60 / song.bpm) * (4 / song.timeSignature[1]) : undefined
-  const { error } = loader
-  const duration = song?.duration ?? 0
+  const isPlaying = player.state === 'playing'
+  const error = loader.error ?? player.error
 
   return (
     <div className="flex h-full flex-col bg-surface-950">
@@ -61,11 +62,16 @@ export default function HomePage() {
       >
         <SongControls
           loading={loader.status === 'loading'}
-          onOpenFile={(f) => {
-            setViewTime(0)
-            void loader.loadFile(f)
-          }}
+          onOpenFile={(f) => void loader.loadFile(f)}
         />
+        <button
+          type="button"
+          disabled={!song || audio.status !== 'ready'}
+          onClick={() => (isPlaying ? player.stop() : void player.play())}
+          className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-surface-950 hover:bg-sky-300 disabled:opacity-40"
+        >
+          {isPlaying ? 'Dừng' : 'Phát'}
+        </button>
       </Toolbar>
       {error && (
         <div role="alert" className="border-b border-red-900 bg-red-950/60 px-4 py-1.5 text-xs text-red-300">
@@ -78,12 +84,12 @@ export default function HomePage() {
           <PianoRoll
             notes={notes}
             range={range}
-            currentTime={viewTime}
-            duration={duration}
+            currentTime={player.currentTime}
+            duration={player.duration}
             pixelsPerSecond={pixelsPerSecond}
             beatSeconds={beatSeconds}
             beatsPerBar={song.timeSignature[0]}
-            onScrollTime={setViewTime}
+            onScrollTime={player.seek}
             onZoomChange={setPixelsPerSecond}
           />
         ) : (
@@ -100,7 +106,7 @@ export default function HomePage() {
           onKeyUp={audio.noteOff}
         />
       </Panel>
-      <ProgressBar currentTime={viewTime} duration={duration} onSeek={setViewTime} />
+      <ProgressBar currentTime={player.currentTime} duration={player.duration} onSeek={player.seek} />
     </div>
   )
 }
