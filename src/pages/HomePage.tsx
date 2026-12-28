@@ -10,6 +10,9 @@ export default function HomePage() {
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
         <EmptyState message="Chưa có bài nhạc để hiển thị" />
       </Panel>
+      <Panel label="Bàn phím Piano" className="h-40 shrink-0 border-t border-surface-700 bg-surface-900">
+        <EmptyState message="Bàn phím Piano" />
+      </Panel>
     </div>
   )
 }

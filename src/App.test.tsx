@@ -6,5 +6,6 @@ describe('App layout', () => {
     render(<App />)
     expect(screen.getByRole('banner')).toHaveTextContent('AI Piano Tutor')
     expect(screen.getByRole('region', { name: 'Piano Roll' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Bàn phím Piano' })).toBeInTheDocument()
   })
 })
