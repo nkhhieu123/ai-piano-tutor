@@ -4,7 +4,10 @@ import { pianoSampler } from '../services/audio/pianoSampler'
 import { midiPlayer } from '../services/audio/player'
 import type { Song } from '../types'
 
-/** Kết nối trình phát MIDI với React. */
+/**
+ * Kết nối trình phát MIDI với React. `currentTime` được cập nhật mỗi khung
+ * hình (requestAnimationFrame) khi đang phát để Piano Roll chạy mượt.
+ */
 export function useMidiPlayer(song: Song | null) {
   const [state, setState] = useState<PlaybackState>(midiPlayer.getState())
   const [currentTime, setCurrentTime] = useState(midiPlayer.getCurrentTime())
@@ -28,6 +31,15 @@ export function useMidiPlayer(song: Song | null) {
 
   // Dừng phát khi rời trang.
   useEffect(() => () => midiPlayer.stop(), [])
+
+  useEffect(() => {
+    if (state !== 'playing') return
+    let frame = requestAnimationFrame(function loop() {
+      setCurrentTime(midiPlayer.getCurrentTime())
+      frame = requestAnimationFrame(loop)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [state])
 
   /** Bật AudioContext (cần thao tác người dùng) rồi thực hiện hành động phát. */
   const withAudio = useCallback(async (action: () => void) => {
