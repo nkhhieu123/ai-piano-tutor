@@ -33,9 +33,16 @@ function createFakes(signal: (i: number) => number = (i) => 0.5 * Math.sin(i / 5
     }),
   }
   const getUserMedia = vi.fn(async () => stream)
+  let pendingFrame: (() => void) | null = null
   const deps: Partial<MicrophoneDeps> = {
     getMediaDevices: () => ({ getUserMedia }) as unknown as MediaDevices,
     createAudioContext: () => context as unknown as AudioContext,
+    scheduleFrame: (cb) => {
+      pendingFrame = cb
+      return () => {
+        if (pendingFrame === cb) pendingFrame = null
+      }
+    },
   }
   return {
     deps,
@@ -44,6 +51,13 @@ function createFakes(signal: (i: number) => number = (i) => 0.5 * Math.sin(i / 5
     source,
     analyser,
     getUserMedia,
+    /** Chạy khung đọc tín hiệu tiếp theo */
+    runFrame: () => {
+      const cb = pendingFrame
+      pendingFrame = null
+      cb?.()
+    },
+    hasPendingFrame: () => pendingFrame !== null,
   }
 }
 
@@ -69,6 +83,20 @@ describe('MicrophoneService', () => {
     expect(f.source.connect).toHaveBeenCalledWith(f.analyser)
     expect(f.analyser.fftSize).toBe(FFT_SIZE)
     expect(mic.getState()).toMatchObject({ status: 'on', deviceLabel: 'Fake Mic', sampleRate: 48000 })
+  })
+
+  it('đọc tín hiệu liên tục và tính RMS/peak', async () => {
+    const f = createFakes(() => 0.5)
+    const mic = new MicrophoneService(f.deps)
+    const frames: { rms: number; peak: number; length: number }[] = []
+    mic.onFrame((fr) => frames.push({ rms: fr.rms, peak: fr.peak, length: fr.samples.length }))
+    await mic.start()
+    f.runFrame()
+    f.runFrame()
+    f.runFrame()
+    expect(frames).toHaveLength(3)
+    expect(frames[0]).toEqual({ rms: 0.5, peak: 0.5, length: FFT_SIZE })
+    expect(f.hasPendingFrame()).toBe(true)
   })
 
   it('lỗi khởi tạo Web Audio: giải phóng stream', async () => {

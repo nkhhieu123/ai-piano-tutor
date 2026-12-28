@@ -1,8 +1,12 @@
 import type { MicStatus } from '../services/audio/microphone'
+import { levelToPercent } from '../utils/audioLevel'
 
 interface MicrophoneControlProps {
   status: MicStatus
   deviceLabel: string | null
+  /** Mức tín hiệu 0..1 */
+  rms: number
+  peak: number
   onStart: () => void
 }
 
@@ -30,7 +34,7 @@ function MicIcon({ muted }: { muted: boolean }) {
   )
 }
 
-export default function MicrophoneControl({ status, deviceLabel, onStart }: MicrophoneControlProps) {
+export default function MicrophoneControl({ status, deviceLabel, rms, peak, onStart }: MicrophoneControlProps) {
   const isOn = status === 'on'
   const busy = status === 'requesting'
   const label = 'Bật microphone'
@@ -60,6 +64,21 @@ export default function MicrophoneControl({ status, deviceLabel, onStart }: Micr
           <span className={`h-1.5 w-1.5 rounded-full ${DOT_CLASS[status]}`} />
           {STATUS_TEXT[status]}
         </span>
+        <div
+          role="meter"
+          aria-label="Mức tín hiệu microphone"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(levelToPercent(rms))}
+          className="relative h-1.5 w-20 overflow-hidden rounded-full bg-surface-700"
+        >
+          <div
+            data-testid="mic-level"
+            className="absolute inset-y-0 left-0 bg-gradient-to-r from-green-500 via-yellow-400 to-red-500"
+            style={{ width: `${levelToPercent(rms)}%` }}
+          />
+          <div className="absolute inset-y-0 w-0.5 bg-white/80" style={{ left: `${levelToPercent(peak)}%` }} />
+        </div>
       </div>
     </div>
   )

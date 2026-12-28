@@ -83,6 +83,8 @@ export default function HomePage() {
             <MicrophoneControl
               status={mic.status}
               deviceLabel={mic.deviceLabel}
+              rms={mic.level.rms}
+              peak={mic.level.peak}
               onStart={mic.start}
             />
             <KeyRangeSelector value={rangeId} onChange={setRangeId} />
