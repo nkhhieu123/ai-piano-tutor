@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import AudioStatus from '../components/AudioStatus'
 import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
 import PianoKeyboard from '../components/keyboard/PianoKeyboard'
-import EmptyState from '../components/layout/EmptyState'
 import Panel from '../components/layout/Panel'
 import Toolbar from '../components/layout/Toolbar'
 import NoteInfoPanel from '../components/NoteInfoPanel'
+import PianoRoll from '../components/pianoRoll/PianoRoll'
+import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRenderer'
 import ProgressBar from '../components/ProgressBar'
 import { usePianoAudio } from '../hooks/usePianoAudio'
 import { appConfig } from '../services/config'
@@ -33,7 +34,7 @@ export default function HomePage() {
       />
       <NoteInfoPanel current={[]} upcoming={[]} />
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
-        <EmptyState message="Chưa có bài nhạc để hiển thị" />
+        <PianoRoll range={range} currentTime={0} pixelsPerSecond={DEFAULT_PIXELS_PER_SECOND} />
       </Panel>
       <Panel label="Bàn phím Piano" className="h-40 shrink-0 border-t-4 border-red-900/80 bg-surface-900">
         <PianoKeyboard range={range} onKeyDown={audio.noteOn} onKeyUp={audio.noteOff} />
