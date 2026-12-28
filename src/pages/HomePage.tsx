@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import AudioStatus from '../components/AudioStatus'
 import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
+import MicrophoneControl from '../components/MicrophoneControl'
 import PianoKeyboard from '../components/keyboard/PianoKeyboard'
 import EmptyState from '../components/layout/EmptyState'
 import Panel from '../components/layout/Panel'
@@ -11,6 +12,7 @@ import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRend
 import ProgressBar from '../components/ProgressBar'
 import SongControls from '../components/SongControls'
 import TransportControls from '../components/TransportControls'
+import { useMicrophone } from '../hooks/useMicrophone'
 import { useMidiPlayer } from '../hooks/useMidiPlayer'
 import { useNoteGuide } from '../hooks/useNoteGuide'
 import { usePianoAudio } from '../hooks/usePianoAudio'
@@ -34,6 +36,7 @@ function songSubtitle(song: Song | null): string {
 
 export default function HomePage() {
   const audio = usePianoAudio()
+  const mic = useMicrophone()
   const loader = useSongLoader()
   const { song } = loader
   const player = useMidiPlayer(song)
@@ -68,7 +71,7 @@ export default function HomePage() {
   const notes = song?.notes ?? NO_NOTES
   const guide = useNoteGuide(notes, player.currentTime)
   const beatSeconds = song ? (60 / song.bpm) * (4 / song.timeSignature[1]) : undefined
-  const error = loader.error ?? player.error
+  const error = loader.error ?? player.error ?? mic.error
 
   return (
     <div className="flex h-full flex-col bg-surface-950">
@@ -77,6 +80,10 @@ export default function HomePage() {
         subtitle={loader.status === 'loading' ? 'Đang tải bài nhạc…' : songSubtitle(song)}
         actions={
           <>
+            <MicrophoneControl
+              status={mic.status}
+              onStart={mic.start}
+            />
             <KeyRangeSelector value={rangeId} onChange={setRangeId} />
             <AudioStatus status={audio.status} error={audio.error} onRetry={audio.retry} />
           </>
