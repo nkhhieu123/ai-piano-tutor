@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import PianoKeyboard from './PianoKeyboard'
 
 const FULL = { low: 21, high: 108 }
@@ -23,5 +23,39 @@ describe('PianoKeyboard', () => {
       expect(screen.getByRole('button', { name: `${letter}4` })).toHaveTextContent(letter)
     }
     expect(screen.getByRole('button', { name: 'C#4' })).toHaveTextContent('')
+  })
+
+  it('click phím gọi onKeyDown/onKeyUp', () => {
+    const onKeyDown = vi.fn()
+    const onKeyUp = vi.fn()
+    render(<PianoKeyboard range={FULL} onKeyDown={onKeyDown} onKeyUp={onKeyUp} />)
+    const c4 = screen.getByRole('button', { name: 'C4' })
+    fireEvent.pointerDown(c4, { button: 0, pointerId: 1 })
+    expect(onKeyDown).toHaveBeenCalledWith(60)
+    expect(c4).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    expect(onKeyUp).toHaveBeenCalledWith(60)
+    expect(c4).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('vuốt sang phím khác khi đang giữ chuột', () => {
+    const onKeyDown = vi.fn()
+    const onKeyUp = vi.fn()
+    render(<PianoKeyboard range={FULL} onKeyDown={onKeyDown} onKeyUp={onKeyUp} />)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'C4' }), { button: 0, pointerId: 7 })
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'D4' }), { pointerId: 7 })
+    expect(onKeyUp).toHaveBeenCalledWith(60)
+    expect(onKeyDown).toHaveBeenLastCalledWith(62)
+  })
+
+  it('hỗ trợ bàn phím máy tính (Space/Enter)', () => {
+    const onKeyDown = vi.fn()
+    const onKeyUp = vi.fn()
+    render(<PianoKeyboard range={FULL} onKeyDown={onKeyDown} onKeyUp={onKeyUp} />)
+    const a4 = screen.getByRole('button', { name: 'A4' })
+    fireEvent.keyDown(a4, { key: ' ' })
+    fireEvent.keyUp(a4, { key: ' ' })
+    expect(onKeyDown).toHaveBeenCalledWith(69)
+    expect(onKeyUp).toHaveBeenCalledWith(69)
   })
 })

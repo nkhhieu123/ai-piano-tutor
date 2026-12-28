@@ -36,3 +36,10 @@ npm run dev                  # http://localhost:5173
 | `npm run build` | Kiểm tra TypeScript và build production |
 | `npm test` | Chạy unit test |
 | `npm run lint` | Lint bằng oxlint |
+
+## Âm thanh Piano
+
+Âm thanh được phát bằng [Tone.js](https://tonejs.github.io/) `Sampler` với bộ sample
+**Salamander Grand Piano** (Alexander Holm, giấy phép CC-BY 3.0). Mặc định tải từ
+`https://tonejs.github.io/audio/salamander/`; có thể tự host bằng cách đặt
+`VITE_PIANO_SAMPLE_BASE_URL` trỏ tới thư mục chứa các file `A0.mp3`, `C1.mp3`, `Ds1.mp3`, …

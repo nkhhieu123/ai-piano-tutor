@@ -1,7 +1,24 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
 
-describe('App layout', () => {
+const sampler = vi.hoisted(() => ({
+  noteOn: vi.fn(),
+  noteOff: vi.fn(),
+  state: { status: 'ready', error: null },
+}))
+
+vi.mock('./services/audio/pianoSampler', () => ({
+  pianoSampler: {
+    getState: () => sampler.state,
+    subscribe: () => () => {},
+    load: () => Promise.resolve(),
+    ensureAudioStarted: () => Promise.resolve(),
+    noteOn: sampler.noteOn,
+    noteOff: sampler.noteOff,
+  },
+}))
+
+describe('App', () => {
   it('hiển thị đầy đủ các khu vực chính', () => {
     render(<App />)
     expect(screen.getByRole('banner')).toHaveTextContent('AI Piano Tutor')
@@ -9,5 +26,14 @@ describe('App layout', () => {
     expect(screen.getByRole('region', { name: 'Piano Roll' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Bàn phím Piano' })).toBeInTheDocument()
     expect(screen.getByRole('slider', { name: 'Tiến độ bài nhạc' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Âm thanh sẵn sàng')
+  })
+
+  it('click phím phát âm thanh qua pianoSampler', async () => {
+    render(<App />)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'C4' }), { button: 0, pointerId: 1 })
+    await vi.waitFor(() => expect(sampler.noteOn).toHaveBeenCalledWith(60, undefined))
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    expect(sampler.noteOff).toHaveBeenCalledWith(60)
   })
 })
