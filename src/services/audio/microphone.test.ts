@@ -68,7 +68,7 @@ describe('MicrophoneService', () => {
     expect(f.source.connect).toHaveBeenCalledTimes(1)
     expect(f.source.connect).toHaveBeenCalledWith(f.analyser)
     expect(f.analyser.fftSize).toBe(FFT_SIZE)
-    expect(mic.getState()).toMatchObject({ status: 'on', sampleRate: 48000 })
+    expect(mic.getState()).toMatchObject({ status: 'on', deviceLabel: 'Fake Mic', sampleRate: 48000 })
   })
 
   it('lỗi khởi tạo Web Audio: giải phóng stream', async () => {

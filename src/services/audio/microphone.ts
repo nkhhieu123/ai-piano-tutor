@@ -11,6 +11,8 @@ export type MicStatus = 'off' | 'requesting' | 'on' | 'error'
 export interface MicState {
   status: MicStatus
   error: string | null
+  /** Tên thiết bị đang dùng (nếu trình duyệt cung cấp) */
+  deviceLabel: string | null
   sampleRate: number | null
 }
 
@@ -29,7 +31,7 @@ const defaultDeps: MicrophoneDeps = {
 }
 
 export class MicrophoneService {
-  private state: MicState = { status: 'off', error: null, sampleRate: null }
+  private state: MicState = { status: 'off', error: null, deviceLabel: null, sampleRate: null }
   private stateListeners = new Set<StateListener>()
   private stream: MediaStream | null = null
   private context: AudioContext | null = null
@@ -70,7 +72,7 @@ export class MicrophoneService {
       })
     } catch (err) {
       const message = `Không mở được microphone: ${err instanceof Error ? err.message : String(err)}`
-      this.setState({ status: 'error', error: message, sampleRate: null })
+      this.setState({ status: 'error', error: message, deviceLabel: null, sampleRate: null })
       return
     }
     try {
@@ -90,21 +92,24 @@ export class MicrophoneService {
       this.setState({
         status: 'error',
         error: `Không khởi tạo được Web Audio API: ${err instanceof Error ? err.message : String(err)}`,
+        deviceLabel: null,
         sampleRate: null,
       })
       return
     }
 
+    const track = stream.getAudioTracks()[0]
     this.setState({
       status: 'on',
       error: null,
+      deviceLabel: track?.label || null,
       sampleRate: this.context!.sampleRate,
     })
   }
 
   stop(): void {
     this.release()
-    this.setState({ status: 'off', error: null, sampleRate: null })
+    this.setState({ status: 'off', error: null, deviceLabel: null, sampleRate: null })
   }
 
   private release() {
