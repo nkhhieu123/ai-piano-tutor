@@ -11,6 +11,7 @@ describe('PianoKeyboard', () => {
     expect(screen.getByRole('group')).toHaveAttribute('data-key-count', '88')
     const blacks = keys.filter((k) => k.getAttribute('aria-label')!.includes('#'))
     expect(blacks).toHaveLength(36)
+    expect(blacks[0]).toHaveClass('z-10')
     expect(screen.getByRole('button', { name: 'A0' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'C8' })).toBeInTheDocument()
   })
