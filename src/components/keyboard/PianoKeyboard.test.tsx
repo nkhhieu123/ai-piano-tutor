@@ -15,4 +15,13 @@ describe('PianoKeyboard', () => {
     expect(screen.getByRole('button', { name: 'A0' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'C8' })).toBeInTheDocument()
   })
+
+  it('đánh dấu tên nốt C–B và số quãng tám trên phím C', () => {
+    render(<PianoKeyboard range={{ low: 60, high: 71 }} />)
+    expect(screen.getByRole('button', { name: 'C4' })).toHaveTextContent('C4')
+    for (const letter of ['D', 'E', 'F', 'G', 'A', 'B']) {
+      expect(screen.getByRole('button', { name: `${letter}4` })).toHaveTextContent(letter)
+    }
+    expect(screen.getByRole('button', { name: 'C#4' })).toHaveTextContent('')
+  })
 })
