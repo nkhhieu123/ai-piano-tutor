@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeKeyboardLayout } from '../../services/music/keyboardLayout'
+import { maxNoteDuration } from '../../services/music/noteQueries'
 import type { KeyRange, NoteEvent } from '../../types'
 import { drawPianoRoll } from './pianoRollRenderer'
 
@@ -25,6 +26,7 @@ export default function PianoRoll({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const layout = useMemo(() => computeKeyboardLayout(range), [range])
+  const maxDuration = useMemo(() => maxNoteDuration(notes), [notes])
 
   useEffect(() => {
     const el = containerRef.current
@@ -51,11 +53,12 @@ export default function PianoRoll({
     drawPianoRoll(ctx, {
       notes,
       layout,
+      maxDuration,
       beatSeconds,
       beatsPerBar,
       viewport: { width: size.width, height: size.height, currentTime, pixelsPerSecond },
     })
-  }, [notes, layout, beatSeconds, beatsPerBar, size, currentTime, pixelsPerSecond])
+  }, [notes, layout, maxDuration, beatSeconds, beatsPerBar, size, currentTime, pixelsPerSecond])
 
   return (
     <div ref={containerRef} data-testid="piano-roll" className="relative h-full w-full overflow-hidden">

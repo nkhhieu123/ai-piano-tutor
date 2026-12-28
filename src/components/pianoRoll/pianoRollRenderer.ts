@@ -1,4 +1,5 @@
 import type { KeyboardLayout } from '../../services/music/keyboardLayout'
+import { getNotesInWindow } from '../../services/music/noteQueries'
 import type { Hand, NoteEvent } from '../../types'
 
 export const DEFAULT_PIXELS_PER_SECOND = 160
@@ -18,6 +19,13 @@ export interface Viewport {
   pixelsPerSecond: number
 }
 
+export interface NoteRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export function hitLineY(vp: Pick<Viewport, 'height'>): number {
   return Math.max(vp.height - HIT_LINE_OFFSET, 0)
 }
@@ -34,6 +42,21 @@ export function visibleTimeRange(vp: Viewport): { from: number; to: number } {
   return { from: vp.currentTime - below, to: vp.currentTime + above }
 }
 
+/** Hình chữ nhật của nốt, thẳng hàng với phím tương ứng; null nếu ngoài dải phím. */
+export function noteRect(note: NoteEvent, layout: KeyboardLayout, vp: Viewport): NoteRect | null {
+  const key = layout.byMidi.get(note.midi)
+  if (!key) return null
+  const inset = Math.min(1, key.width * vp.width * 0.08)
+  const top = timeToY(note.startTime + note.duration, vp)
+  const bottom = timeToY(note.startTime, vp)
+  return {
+    x: key.x * vp.width + inset,
+    y: top,
+    width: Math.max(key.width * vp.width - inset * 2, 1),
+    height: Math.max(bottom - top, 2),
+  }
+}
+
 /** Bước lưới thời gian: theo phách nếu biết tempo, ngược lại theo giây; giãn khi zoom nhỏ. */
 export function gridStep(pps: number, beatSeconds?: number): number {
   let step = beatSeconds && beatSeconds > 0 ? beatSeconds : 1
@@ -41,10 +64,7 @@ export function gridStep(pps: number, beatSeconds?: number): number {
   return step
 }
 
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  r: { x: number; y: number; width: number; height: number },
-  radius: number) {
+function roundRect(ctx: CanvasRenderingContext2D, r: NoteRect, radius: number) {
   const rad = Math.min(radius, r.width / 2, r.height / 2)
   ctx.beginPath()
   ctx.moveTo(r.x + rad, r.y)
@@ -59,6 +79,7 @@ export interface DrawOptions {
   notes: readonly NoteEvent[]
   layout: KeyboardLayout
   viewport: Viewport
+  maxDuration: number
   beatSeconds?: number
   /** Số phách mỗi ô nhịp, để kẻ vạch nhịp đậm hơn */
   beatsPerBar?: number
@@ -66,7 +87,7 @@ export interface DrawOptions {
 
 /** Vẽ toàn bộ Piano Roll. Trả về số nốt đã vẽ. */
 export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions): number {
-  const { notes, layout, viewport: vp, beatSeconds, beatsPerBar = 4 } = opts
+  const { notes, layout, viewport: vp, maxDuration, beatSeconds, beatsPerBar = 4 } = opts
   const { width, height } = vp
   ctx.clearRect(0, 0, width, height)
   ctx.fillStyle = '#0b0d12'
@@ -104,12 +125,11 @@ export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions):
   }
 
   // Thanh nốt.
+  const visible = getNotesInWindow(notes, from, to, maxDuration)
   let drawn = 0
-  for (const note of notes) {
-    const key = layout.byMidi.get(note.midi)
-    if (!key) continue
-    const y = timeToY(note.startTime + note.duration, vp)
-    const rect = { x: key.x * width, y, width: key.width * width, height: timeToY(note.startTime, vp) - y }
+  for (const note of visible) {
+    const rect = noteRect(note, layout, vp)
+    if (!rect) continue
     const colors = NOTE_COLORS[note.hand]
     ctx.fillStyle = colors.fill
     roundRect(ctx, rect, 4)
