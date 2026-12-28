@@ -82,9 +82,15 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Chọn file MIDI'), {
       target: { files: [new File(['this is definitely not a midi file'], 'bad.mid')] },
     })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Không phải file MIDI')
+    expect(await screen.findByText(/Không phải file MIDI/)).toHaveAttribute('role', 'alert')
     // Bài đang có vẫn được giữ lại
     expect(screen.getByRole('img', { name: 'Piano Roll: 122 nốt' })).toBeInTheDocument()
+  })
+
+  it('microphone: báo không hỗ trợ khi trình duyệt không có getUserMedia', async () => {
+    render(<App />)
+    expect(await screen.findByTestId('mic-error')).toHaveTextContent(/không hỗ trợ microphone|HTTPS/)
+    expect(screen.getByRole('button', { name: 'Bật microphone' })).toBeDisabled()
   })
 
   it('Play / Pause / Resume / Restart, tốc độ và âm lượng', async () => {

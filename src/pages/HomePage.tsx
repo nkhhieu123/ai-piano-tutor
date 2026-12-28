@@ -71,7 +71,7 @@ export default function HomePage() {
   const notes = song?.notes ?? NO_NOTES
   const guide = useNoteGuide(notes, player.currentTime)
   const beatSeconds = song ? (60 / song.bpm) * (4 / song.timeSignature[1]) : undefined
-  const error = loader.error ?? player.error ?? mic.error
+  const error = loader.error ?? player.error
 
   return (
     <div className="flex h-full flex-col bg-surface-950">
@@ -111,6 +111,24 @@ export default function HomePage() {
       {error && (
         <div role="alert" className="border-b border-red-900 bg-red-950/60 px-4 py-1.5 text-xs text-red-300">
           {error}
+        </div>
+      )}
+      {mic.error && (
+        <div
+          role="alert"
+          data-testid="mic-error"
+          className="flex items-center gap-3 border-b border-amber-900 bg-amber-950/50 px-4 py-1.5 text-xs text-amber-200"
+        >
+          <span>{mic.error}</span>
+          {mic.status !== 'unavailable' && (
+            <button
+              type="button"
+              onClick={mic.start}
+              className="rounded border border-amber-400/50 px-2 py-0.5 hover:bg-amber-400/10"
+            >
+              Thử lại
+            </button>
+          )}
         </div>
       )}
       <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} />

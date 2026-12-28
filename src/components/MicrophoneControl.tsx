@@ -14,6 +14,8 @@ const STATUS_TEXT: Record<MicStatus, string> = {
   off: 'Mic tắt',
   requesting: 'Đang xin quyền…',
   on: 'Mic đang bật',
+  denied: 'Bị từ chối quyền',
+  unavailable: 'Không có mic',
   error: 'Lỗi mic',
 }
 
@@ -21,6 +23,8 @@ const DOT_CLASS: Record<MicStatus, string> = {
   off: 'bg-slate-500',
   requesting: 'animate-pulse bg-amber-400',
   on: 'bg-red-500',
+  denied: 'bg-red-700',
+  unavailable: 'bg-slate-600',
   error: 'bg-red-700',
 }
 
@@ -37,13 +41,14 @@ function MicIcon({ muted }: { muted: boolean }) {
 export default function MicrophoneControl({ status, deviceLabel, rms, peak, onStart }: MicrophoneControlProps) {
   const isOn = status === 'on'
   const busy = status === 'requesting'
+  const unavailable = status === 'unavailable'
   const label = 'Bật microphone'
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <button
         type="button"
         onClick={onStart}
-        disabled={isOn || busy}
+        disabled={unavailable || isOn || busy}
         aria-pressed={isOn}
         aria-label={label}
         title={deviceLabel ? `${label} (${deviceLabel})` : label}

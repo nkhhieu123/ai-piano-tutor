@@ -6,7 +6,7 @@
  * nguyên tín hiệu cho bước nhận diện cao độ.
  */
 
-export type MicStatus = 'off' | 'requesting' | 'on' | 'error'
+export type MicStatus = 'off' | 'requesting' | 'on' | 'denied' | 'unavailable' | 'error'
 
 export interface MicState {
   status: MicStatus
@@ -37,6 +37,7 @@ export interface MicrophoneDeps {
   createAudioContext: () => AudioContext
   /** Lập lịch đọc khung tiếp theo; trả về hàm huỷ */
   scheduleFrame: (cb: () => void) => () => void
+  queryPermission?: () => Promise<PermissionStatus | null>
 }
 
 export const FFT_SIZE = 2048
@@ -53,6 +54,45 @@ const defaultDeps: MicrophoneDeps = {
     const id = setTimeout(cb, 20)
     return () => clearTimeout(id)
   },
+  queryPermission: async () => {
+    try {
+      if (!navigator.permissions?.query) return null
+      return await navigator.permissions.query({ name: 'microphone' as PermissionName })
+    } catch {
+      return null
+    }
+  },
+}
+
+/** Chuyển lỗi getUserMedia thành trạng thái + thông báo dễ hiểu. */
+export function describeMicError(err: unknown): { status: MicStatus; message: string } {
+  const name = err instanceof DOMException || err instanceof Error ? err.name : ''
+  switch (name) {
+    case 'NotAllowedError':
+    case 'PermissionDeniedError':
+    case 'SecurityError':
+      return {
+        status: 'denied',
+        message:
+          'Bạn đã từ chối quyền truy cập microphone. Hãy bấm biểu tượng ổ khoá trên thanh địa chỉ, cho phép Microphone rồi thử lại.',
+      }
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+    case 'OverconstrainedError':
+      return { status: 'unavailable', message: 'Không tìm thấy microphone. Hãy cắm microphone rồi thử lại.' }
+    case 'NotReadableError':
+    case 'TrackStartError':
+    case 'AbortError':
+      return {
+        status: 'error',
+        message: 'Không mở được microphone (có thể ứng dụng khác đang dùng). Hãy đóng ứng dụng đó rồi thử lại.',
+      }
+    default:
+      return {
+        status: 'error',
+        message: `Lỗi microphone: ${err instanceof Error ? err.message : String(err)}`,
+      }
+  }
 }
 
 export class MicrophoneService {
@@ -67,6 +107,7 @@ export class MicrophoneService {
   private cancelFrame: (() => void) | null = null
   /** Tăng mỗi lần start/stop để huỷ yêu cầu cũ còn đang chờ */
   private session = 0
+  private permission: PermissionStatus | null = null
   private readonly deps: MicrophoneDeps
 
   constructor(deps: Partial<MicrophoneDeps> = {}) {
@@ -92,11 +133,34 @@ export class MicrophoneService {
     return () => this.frameListeners.delete(listener)
   }
 
+  /**
+   * Kiểm tra quyền đã cấp/từ chối trước đó (không hiện hộp thoại xin quyền)
+   * và theo dõi khi người dùng đổi quyền trong cài đặt trình duyệt.
+   */
+  async checkPermission(): Promise<void> {
+    if (!this.isSupported()) {
+      this.setState({ ...this.state, status: 'unavailable', error: this.unsupportedMessage() })
+      return
+    }
+    const status = await this.deps.queryPermission?.()
+    if (!status) return
+    this.permission = status
+    const apply = () => {
+      if (status.state === 'denied' && this.state.status !== 'on') {
+        this.setState({ ...this.state, status: 'denied', error: describeMicError(new DOMException('', 'NotAllowedError')).message })
+      } else if (status.state !== 'denied' && this.state.status === 'denied') {
+        this.setState({ ...this.state, status: 'off', error: null })
+      }
+    }
+    status.onchange = apply
+    apply()
+  }
+
   async start(): Promise<void> {
     if (this.state.status === 'on' || this.state.status === 'requesting') return
     const devices = this.deps.getMediaDevices()
     if (!devices?.getUserMedia) {
-      this.setState({ ...this.state, status: 'error', error: this.unsupportedMessage() })
+      this.setState({ ...this.state, status: 'unavailable', error: this.unsupportedMessage() })
       return
     }
     const session = ++this.session
@@ -109,8 +173,8 @@ export class MicrophoneService {
         video: false,
       })
     } catch (err) {
-      const message = `Không mở được microphone: ${err instanceof Error ? err.message : String(err)}`
-      this.setState({ status: 'error', error: message, deviceLabel: null, sampleRate: null })
+      const { status, message } = describeMicError(err)
+      this.setState({ status, error: message, deviceLabel: null, sampleRate: null })
       return
     }
     try {
@@ -139,6 +203,19 @@ export class MicrophoneService {
     }
 
     const track = stream.getAudioTracks()[0]
+    if (track) {
+      track.addEventListener('ended', () => {
+        if (session !== this.session) return
+        this.release()
+        this.setState({
+          status: 'error',
+          error: 'Microphone đã bị ngắt kết nối.',
+          deviceLabel: null,
+          sampleRate: null,
+        })
+      })
+    }
+
     this.setState({
       status: 'on',
       error: null,
@@ -151,7 +228,13 @@ export class MicrophoneService {
   stop(): void {
     this.session++
     this.release()
-    this.setState({ status: 'off', error: null, deviceLabel: null, sampleRate: null })
+    const status: MicStatus = this.permission?.state === 'denied' ? 'denied' : 'off'
+    this.setState({
+      status,
+      error: status === 'denied' ? describeMicError(new DOMException('', 'NotAllowedError')).message : null,
+      deviceLabel: null,
+      sampleRate: null,
+    })
   }
 
   /** Đọc một khung tín hiệu ngay lập tức (null nếu mic tắt). */

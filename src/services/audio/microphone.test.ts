@@ -1,4 +1,4 @@
-import { FFT_SIZE, MicrophoneService, type MicrophoneDeps } from './microphone'
+import { describeMicError, FFT_SIZE, MicrophoneService, type MicrophoneDeps } from './microphone'
 
 class FakeTrack extends EventTarget {
   label = 'Fake Mic'
@@ -43,6 +43,7 @@ function createFakes(signal: (i: number) => number = (i) => 0.5 * Math.sin(i / 5
         if (pendingFrame === cb) pendingFrame = null
       }
     },
+    queryPermission: async () => null,
   }
   return {
     deps,
@@ -60,6 +61,19 @@ function createFakes(signal: (i: number) => number = (i) => 0.5 * Math.sin(i / 5
     hasPendingFrame: () => pendingFrame !== null,
   }
 }
+
+describe('describeMicError', () => {
+  it.each([
+    ['NotAllowedError', 'denied'],
+    ['SecurityError', 'denied'],
+    ['NotFoundError', 'unavailable'],
+    ['OverconstrainedError', 'unavailable'],
+    ['NotReadableError', 'error'],
+    ['Weird', 'error'],
+  ])('%s → %s', (name, status) => {
+    expect(describeMicError(new DOMException('x', name)).status).toBe(status)
+  })
+})
 
 describe('MicrophoneService', () => {
   it('xin quyền với tín hiệu thô (tắt khử vọng/khử ồn/tự chỉnh mức)', async () => {
@@ -99,6 +113,33 @@ describe('MicrophoneService', () => {
     expect(f.hasPendingFrame()).toBe(true)
   })
 
+  it('người dùng từ chối quyền', async () => {
+    const f = createFakes()
+    f.getUserMedia.mockRejectedValueOnce(new DOMException('Permission denied', 'NotAllowedError'))
+    const mic = new MicrophoneService(f.deps)
+    await mic.start()
+    expect(mic.getState().status).toBe('denied')
+    expect(mic.getState().error).toMatch(/từ chối/)
+    // Thử lại sau khi người dùng cho phép
+    await mic.start()
+    expect(mic.getState().status).toBe('on')
+  })
+
+  it('không có microphone', async () => {
+    const f = createFakes()
+    f.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotFoundError'))
+    const mic = new MicrophoneService(f.deps)
+    await mic.start()
+    expect(mic.getState().status).toBe('unavailable')
+  })
+
+  it('trình duyệt không hỗ trợ getUserMedia', async () => {
+    const mic = new MicrophoneService({ getMediaDevices: () => undefined, queryPermission: async () => null })
+    expect(mic.isSupported()).toBe(false)
+    await mic.start()
+    expect(mic.getState().status).toBe('unavailable')
+  })
+
   it('lỗi khởi tạo Web Audio: giải phóng stream', async () => {
     const f = createFakes()
     const mic = new MicrophoneService({
@@ -111,5 +152,29 @@ describe('MicrophoneService', () => {
     expect(mic.getState()).toMatchObject({ status: 'error' })
     expect(mic.getState().error).toMatch(/Web Audio/)
     expect(f.track.stopped).toBe(true)
+  })
+
+  it('microphone bị rút ra khi đang dùng', async () => {
+    const f = createFakes()
+    const mic = new MicrophoneService(f.deps)
+    await mic.start()
+    f.track.dispatchEvent(new Event('ended'))
+    expect(mic.getState().status).toBe('error')
+    expect(mic.getState().error).toMatch(/ngắt kết nối/)
+    expect(f.hasPendingFrame()).toBe(false)
+  })
+
+  it('hiển thị trạng thái từ chối từ Permissions API và cập nhật khi người dùng đổi quyền', async () => {
+    const f = createFakes()
+    const permission = { state: 'denied', onchange: null } as unknown as PermissionStatus & {
+      state: PermissionState
+      onchange: (() => void) | null
+    }
+    const mic = new MicrophoneService({ ...f.deps, queryPermission: async () => permission })
+    await mic.checkPermission()
+    expect(mic.getState().status).toBe('denied')
+    ;(permission as { state: PermissionState }).state = 'prompt'
+    permission.onchange!()
+    expect(mic.getState().status).toBe('off')
   })
 })

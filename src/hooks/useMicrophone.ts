@@ -12,6 +12,7 @@ export function useMicrophone() {
   const [level, setLevel] = useState({ rms: 0, peak: 0 })
 
   useEffect(() => {
+    void microphone.checkPermission()
     // Tắt microphone khi rời trang.
     return () => microphone.stop()
   }, [])

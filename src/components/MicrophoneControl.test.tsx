@@ -12,10 +12,10 @@ describe('levelToPercent', () => {
 })
 
 describe('MicrophoneControl', () => {
-  it('hiển thị trạng thái microphone', () => {
-    const { rerender } = render(<MicrophoneControl status="off" deviceLabel={null} rms={0} peak={0} onStart={() => {}} />)
-    expect(screen.getByTestId('mic-status')).toHaveTextContent('Mic tắt')
-    rerender(<MicrophoneControl status="on" deviceLabel="USB Mic" rms={0.1} peak={0.3} onStart={() => {}} />)
-    expect(screen.getByTestId('mic-status')).toHaveTextContent('Mic đang bật')
+  it('hiển thị trạng thái từ chối / không có mic', () => {
+    const { rerender } = render(<MicrophoneControl status="denied" deviceLabel={null} rms={0} peak={0} onStart={() => {}} />)
+    expect(screen.getByTestId('mic-status')).toHaveTextContent('Bị từ chối quyền')
+    rerender(<MicrophoneControl status="unavailable" deviceLabel={null} rms={0} peak={0} onStart={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Bật microphone' })).toBeDisabled()
   })
 })
