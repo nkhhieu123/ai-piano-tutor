@@ -1,5 +1,6 @@
 import { FrameAssembler } from './frameAssembler'
 import { HighPassFilter, NoiseGate, rmsOf, toDb } from './noiseFilter'
+import { NoteSegmenter, type NoteOff } from './noteSegmenter'
 import { OnsetDetector, type Onset } from './onsetDetector'
 import { SpectrumAnalyzer } from './spectrum'
 
@@ -18,15 +19,18 @@ export interface AnalysisFrame {
   signal: boolean
   /** Nốt vừa được đánh (phát hiện ở khung này), nếu có */
   onset: Onset | null
+  /** Nốt vừa kết thúc (phát hiện ở khung này), nếu có */
+  offset: NoteOff | null
 }
 
-/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu nốt. */
+/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt. */
 export class AudioAnalyzer {
   private readonly highPass: HighPassFilter
   private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
   private readonly gate = new NoiseGate()
   private readonly shortSpectrum = new SpectrumAnalyzer(SHORT_WINDOW)
   private readonly onsets: OnsetDetector
+  private readonly segmenter = new NoteSegmenter()
   readonly sampleRate: number
 
   constructor(sampleRate: number) {
@@ -44,7 +48,9 @@ export class AudioAnalyzer {
     const { floorDb, open } = this.gate.update(levelDb, HOP_SIZE / this.sampleRate)
     const time = (start + FRAME_SIZE) / this.sampleRate
     const spectrum = this.shortSpectrum.magnitudes(frame, FRAME_SIZE - SHORT_WINDOW)
-    const onset = this.onsets.update(spectrum, time - SHORT_WINDOW / 2 / this.sampleRate, open)
-    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset }
+    const center = time - SHORT_WINDOW / 2 / this.sampleRate
+    const onset = this.onsets.update(spectrum, center, open)
+    const offset = this.segmenter.update(center, levelDb, open, onset)
+    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset }
   }
 }

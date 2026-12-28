@@ -24,6 +24,12 @@ export default function AnalysisPanel({ analysis }: AnalysisPanelProps) {
               ? `Đã nghe ${analysis.onsetCount} lần đánh, gần nhất lúc ${analysis.lastOnset.time.toFixed(2)} s`
               : 'Chưa nghe thấy nốt nào'}
           </span>
+          {analysis.lastOffset && (
+            <span data-testid="analysis-offset">
+              Nốt vừa tắt lúc {analysis.lastOffset.time.toFixed(2)} s, ngân{' '}
+              {(analysis.lastOffset.time - analysis.lastOffset.startTime).toFixed(2)} s
+            </span>
+          )}
         </>
       ) : (
         <span>Đang chờ tín hiệu từ microphone…</span>
