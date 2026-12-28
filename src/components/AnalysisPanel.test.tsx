@@ -3,7 +3,7 @@ import type { LiveAnalysis } from '../hooks/useAudioAnalysis'
 import AnalysisPanel from './AnalysisPanel'
 
 const analysis: LiveAnalysis = {
-  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null, offset: null },
+  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null, offset: null, pitch: null, peaks: [] },
   onsetCount: 0,
   lastOnset: null,
   lastOffset: null,
@@ -22,6 +22,20 @@ describe('AnalysisPanel', () => {
     expect(screen.getByText('Nhiễu nền -62 dB')).toBeInTheDocument()
     rerender(<AnalysisPanel analysis={{ ...analysis, frame: { ...analysis.frame, signal: false } }} />)
     expect(screen.getByTestId('analysis-signal')).toHaveTextContent('Im lặng')
+  })
+
+  it('hiển thị tần số cơ bản và các đỉnh phổ', () => {
+    const { rerender } = render(<AnalysisPanel analysis={analysis} />)
+    expect(screen.getByTestId('analysis-pitch')).toHaveTextContent('Tần số —')
+    expect(screen.getByTestId('analysis-peaks')).toHaveTextContent('Đỉnh phổ —')
+    const peaks = [523.2, 261.4, 1311.6, 1048.5, 785].map((hz, i) => ({ hz, amplitude: 0.1 / (i + 1) }))
+    rerender(
+      <AnalysisPanel
+        analysis={{ ...analysis, frame: { ...analysis.frame, pitch: { hz: 261.63, clarity: 0.98 }, peaks } }}
+      />,
+    )
+    expect(screen.getByTestId('analysis-pitch')).toHaveTextContent('Tần số 261.6 Hz')
+    expect(screen.getByTestId('analysis-peaks')).toHaveTextContent('Đỉnh phổ 523 · 261 · 1312 · 1049 Hz')
   })
 
   it('hiển thị lần đánh nốt gần nhất', () => {

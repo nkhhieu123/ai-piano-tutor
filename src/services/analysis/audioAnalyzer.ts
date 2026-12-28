@@ -2,12 +2,14 @@ import { FrameAssembler } from './frameAssembler'
 import { HighPassFilter, NoiseGate, rmsOf, toDb } from './noiseFilter'
 import { NoteSegmenter, type NoteOff } from './noteSegmenter'
 import { OnsetDetector, type Onset } from './onsetDetector'
+import { estimatePitch, findSpectralPeaks, PitchDetector, type Pitch, type SpectralPeak } from './pitchDetector'
 import { SpectrumAnalyzer } from './spectrum'
 
 export const FRAME_SIZE = 4096
 export const HOP_SIZE = 512
 /** Phần cuối khung dùng để đo mức tức thời và bắt đầu nốt (~21 ms ở 48 kHz) */
 export const SHORT_WINDOW = 1024
+const MAX_PEAKS = 12
 
 /** Kết quả phân tích một khung. */
 export interface AnalysisFrame {
@@ -21,14 +23,20 @@ export interface AnalysisFrame {
   onset: Onset | null
   /** Nốt vừa kết thúc (phát hiện ở khung này), nếu có */
   offset: NoteOff | null
+  /** Tần số cơ bản khi nghe rõ một nốt đơn */
+  pitch: Pitch | null
+  /** Các tần số mạnh nhất, giảm dần; rỗng khi im lặng */
+  peaks: SpectralPeak[]
 }
 
-/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt. */
+/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt → tần số. */
 export class AudioAnalyzer {
   private readonly highPass: HighPassFilter
   private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
   private readonly gate = new NoiseGate()
   private readonly shortSpectrum = new SpectrumAnalyzer(SHORT_WINDOW)
+  private readonly longSpectrum = new SpectrumAnalyzer(FRAME_SIZE)
+  private readonly pitches: PitchDetector
   private readonly onsets: OnsetDetector
   private readonly segmenter = new NoteSegmenter()
   readonly sampleRate: number
@@ -36,6 +44,7 @@ export class AudioAnalyzer {
   constructor(sampleRate: number) {
     this.sampleRate = sampleRate
     this.highPass = new HighPassFilter(sampleRate)
+    this.pitches = new PitchDetector(sampleRate, FRAME_SIZE)
     this.onsets = new OnsetDetector(sampleRate, SHORT_WINDOW)
   }
 
@@ -51,6 +60,9 @@ export class AudioAnalyzer {
     const center = time - SHORT_WINDOW / 2 / this.sampleRate
     const onset = this.onsets.update(spectrum, center, open)
     const offset = this.segmenter.update(center, levelDb, open, onset)
-    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset }
+    // Không tốn công phân tích tần số khi chỉ có nhiễu nền.
+    const peaks = open ? findSpectralPeaks(this.longSpectrum.magnitudes(frame), this.sampleRate, { maxPeaks: MAX_PEAKS }) : []
+    const pitch = estimatePitch(this.pitches, frame, peaks)
+    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset, pitch, peaks }
   }
 }
