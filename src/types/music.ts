@@ -38,4 +38,6 @@ export interface Song {
   bpm: number
   timeSignature: [number, number]
   tracks: TrackInfo[]
+  /** Đã sắp xếp theo startTime, rồi theo cao độ */
+  notes: NoteEvent[]
 }

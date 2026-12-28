@@ -1,5 +1,7 @@
 import { Midi } from '@tonejs/midi'
-import type { Song, TrackInfo } from '../../types'
+import type { NoteEvent, Song, TrackInfo } from '../../types'
+import { sortNotes } from '../music/noteQueries'
+import { midiToNoteName } from '../music/noteUtils'
 
 export class MidiParseError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
@@ -49,7 +51,19 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, fallbackTitle = 'Khôn
 
   if (rawTracks.length === 0) throw new MidiParseError('File MIDI không chứa nốt nhạc nào')
 
+  const notes: NoteEvent[] = []
   const tracks: TrackInfo[] = rawTracks.map((t) => {
+    t.notes.forEach((n, j) => {
+      if (!(n.duration > 0) || n.midi < 0 || n.midi > 127) return
+      notes.push({
+        id: `${t.index}-${j}`,
+        midi: n.midi,
+        name: midiToNoteName(n.midi),
+        startTime: n.time,
+        duration: n.duration,
+        hand: 'unknown',
+      })
+    })
     return {
       index: t.index,
       name: t.name || `Track ${t.index + 1}`,
@@ -59,10 +73,8 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, fallbackTitle = 'Khôn
     }
   })
 
-  const duration = rawTracks.reduce(
-    (max, t) => t.notes.reduce((m, n) => Math.max(m, n.time + n.duration), max),
-    0,
-  )
+  const sorted = sortNotes(notes)
+  const duration = sorted.reduce((max, n) => Math.max(max, n.startTime + n.duration), 0)
   const ts = midi.header.timeSignatures[0]?.timeSignature
   return {
     title: midi.header.name?.trim() || fallbackTitle,
@@ -70,5 +82,6 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, fallbackTitle = 'Khôn
     bpm: midi.header.tempos[0]?.bpm ?? 120,
     timeSignature: ts && ts.length >= 2 ? [ts[0], ts[1]] : [4, 4],
     tracks,
+    notes: sorted,
   }
 }

@@ -20,7 +20,7 @@ import type { NoteEvent, Song } from '../types'
 const NO_NOTES: readonly NoteEvent[] = []
 function songSubtitle(song: Song | null): string {
   if (!song) return 'Chưa tải bài nhạc'
-  return `${song.title} · ${Math.round(song.bpm)} BPM · ${song.timeSignature.join('/')} · ${song.tracks.length} track`
+  return `${song.title} · ${Math.round(song.bpm)} BPM · ${song.timeSignature.join('/')} · ${song.notes.length} nốt`
 }
 
 export default function HomePage() {
@@ -35,7 +35,7 @@ export default function HomePage() {
   const [viewTime, setViewTime] = useState(0)
   const [pixelsPerSecond, setPixelsPerSecond] = useState(DEFAULT_PIXELS_PER_SECOND)
 
-  const notes = NO_NOTES
+  const notes = song?.notes ?? NO_NOTES
   const guide = useNoteGuide(notes, viewTime)
   const beatSeconds = song ? (60 / song.bpm) * (4 / song.timeSignature[1]) : undefined
   const { error } = loader

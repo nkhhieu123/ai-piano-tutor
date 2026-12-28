@@ -14,6 +14,18 @@ function buildMidi(tracks: { name?: string; channel?: number; notes: [number, nu
 }
 
 describe('parseMidi', () => {
+  it('chuyển thành danh sách nốt sắp xếp theo thời gian', () => {
+    const song = parseMidi(buildMidi([{ name: 'Right Hand', notes: [[61, 0.5, 0.25], [60, 0, 0.5]] }]))
+    expect(song.notes).toHaveLength(2)
+    const [first, second] = song.notes
+    expect(first).toMatchObject({ midi: 60, name: 'C4', startTime: 0 })
+    expect(first.duration).toBeCloseTo(0.5)
+    expect(second).toMatchObject({ name: 'C#4' })
+    expect(second.startTime).toBeCloseTo(0.5)
+    expect(song.duration).toBeCloseTo(0.75)
+    expect(song.bpm).toBeCloseTo(120)
+  })
+
   it('bỏ qua track bộ gõ (kênh 10) và track rỗng', () => {
     const song = parseMidi(
       buildMidi([
