@@ -91,6 +91,30 @@ describe('MidiPlayer', () => {
     expect(player.getCurrentTime()).toBeCloseTo(0.6)
   })
 
+  it('tiếp tục đúng vị trí đã tạm dừng', () => {
+    const { player, ons, advance } = setup()
+    player.play()
+    advance(0.6)
+    player.pause()
+    advance(5)
+    const before = ons().length
+    player.resume()
+    expect(player.getState()).toBe('playing')
+    expect(player.getCurrentTime()).toBeCloseTo(0.6)
+    advance(0.5)
+    expect(player.getCurrentTime()).toBeCloseTo(1.1)
+    // Chỉ các nốt bắt đầu sau 0.6s được phát tiếp, không phát lại nốt cũ.
+    expect(ons().slice(before).map((e) => e.midi)).toEqual([48, 67])
+  })
+
+  it('không gửi note-off cho nốt bắt đầu trước vị trí tiếp tục', () => {
+    const { player, events, advance } = setup()
+    player.seek(0.75) // giữa nốt 64 (0.5–1.0)
+    player.play()
+    advance(0.4)
+    expect(events.some((e) => e.midi === 64)).toBe(false)
+  })
+
   it('phát lại từ đầu', () => {
     const { player, ons, advance } = setup()
     player.play()

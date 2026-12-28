@@ -82,6 +82,8 @@ export class MidiPlayer {
   private rate = 1
   private ctxAnchor = 0
   private songAnchor = 0
+  /** Vị trí bắt đầu của lượt phát hiện tại: bỏ qua note-off của nốt bắt đầu trước đó */
+  private sessionStart = 0
   private nextIndex = 0
   private timer: ReturnType<typeof setInterval> | null = null
   private listeners = new Set<Listener>()
@@ -213,6 +215,7 @@ export class MidiPlayer {
   private startAt(songTime: number) {
     const start = Math.min(Math.max(songTime, 0), this.duration)
     this.songAnchor = start
+    this.sessionStart = start
     this.ctxAnchor = this.output.now() + this.startDelay
     this.nextIndex = firstEventAtOrAfter(this.events, start)
     this.state = 'playing'
@@ -239,7 +242,7 @@ export class MidiPlayer {
       const at = Math.max(this.toCtxTime(ev.time), now)
       if (ev.type === 'on') {
         this.output.noteOn(ev.note.midi, at, ev.note.velocity)
-      } else {
+      } else if (ev.note.startTime >= this.sessionStart) {
         this.output.noteOff(ev.note.midi, at)
       }
     }
