@@ -1,4 +1,6 @@
 import { Midi } from '@tonejs/midi'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { assignHands, handFromTrackName, MidiParseError, parseMidi } from './midiParser'
 
 function buildMidi(tracks: { name?: string; channel?: number; notes: [number, number, number][] }[]) {
@@ -93,5 +95,40 @@ describe('parseMidi', () => {
 
   it('báo lỗi khi không có nốt nào', () => {
     expect(() => parseMidi(buildMidi([{ name: 'Empty', notes: [] }]))).toThrow(/không chứa nốt/)
+  })
+})
+
+describe('bài MIDI mẫu (public/midi/ode-to-joy.mid)', () => {
+  const bytes = readFileSync(resolve(__dirname, '../../../public/midi/ode-to-joy.mid'))
+  const song = parseMidi(bytes)
+
+  it('có 2 track tay phải/tay trái xác định theo tên', () => {
+    expect(song.title).toBe('Ode to Joy')
+    expect(song.handSource).toBe('track-name')
+    expect(song.tracks.map((t) => [t.name, t.hand, t.noteCount])).toEqual([
+      ['Right Hand', 'right', 62],
+      ['Left Hand', 'left', 60],
+    ])
+  })
+
+  it('tempo, nhịp và thời lượng đúng', () => {
+    expect(song.bpm).toBeCloseTo(100)
+    expect(song.timeSignature).toEqual([4, 4])
+    // 64 phách ở 100 BPM = 38.4s (nốt cuối giữ 95%)
+    expect(song.duration).toBeCloseTo(38.4 - 2 * 0.6 * 0.05, 2)
+  })
+
+  it('giai điệu bắt đầu E4 E4 F4 G4, đệm bắt đầu bằng hợp âm C', () => {
+    const right = song.notes.filter((n) => n.hand === 'right').slice(0, 4)
+    expect(right.map((n) => n.name)).toEqual(['E4', 'E4', 'F4', 'G4'])
+    expect(right[1].startTime).toBeCloseTo(0.6)
+    const leftAtZero = song.notes.filter((n) => n.hand === 'left' && n.startTime === 0)
+    expect(leftAtZero.map((n) => n.name)).toEqual(['C3', 'E3', 'G3'])
+  })
+
+  it('các nốt đã được sắp xếp theo thời gian', () => {
+    for (let i = 1; i < song.notes.length; i++) {
+      expect(song.notes[i].startTime).toBeGreaterThanOrEqual(song.notes[i - 1].startTime)
+    }
   })
 })

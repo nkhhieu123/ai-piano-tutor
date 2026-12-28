@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "generate:sample": "node scripts/generate-sample-midi.mjs"
   },
   "dependencies": {
     "@tonejs/midi": "^2.0.28",

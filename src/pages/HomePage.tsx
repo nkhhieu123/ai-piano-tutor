@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AudioStatus from '../components/AudioStatus'
 import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
 import PianoKeyboard from '../components/keyboard/PianoKeyboard'
@@ -15,6 +15,7 @@ import { useNoteGuide } from '../hooks/useNoteGuide'
 import { usePianoAudio } from '../hooks/usePianoAudio'
 import { useSongLoader } from '../hooks/useSongLoader'
 import { appConfig } from '../services/config'
+import { SAMPLE_SONG_URL } from '../services/midi/sampleSongs'
 import { KEY_RANGE_PRESETS } from '../services/music/keyboardLayout'
 import type { NoteEvent, Song } from '../types'
 
@@ -42,6 +43,11 @@ export default function HomePage() {
   )
   const [pixelsPerSecond, setPixelsPerSecond] = useState(DEFAULT_PIXELS_PER_SECOND)
 
+  const { loadUrl } = loader
+  useEffect(() => {
+    void loadUrl(SAMPLE_SONG_URL)
+  }, [loadUrl])
+
   const notes = song?.notes ?? NO_NOTES
   const guide = useNoteGuide(notes, player.currentTime)
   const beatSeconds = song ? (60 / song.bpm) * (4 / song.timeSignature[1]) : undefined
@@ -63,6 +69,7 @@ export default function HomePage() {
         <SongControls
           loading={loader.status === 'loading'}
           onOpenFile={(f) => void loader.loadFile(f)}
+          onLoadSample={() => void loadUrl(SAMPLE_SONG_URL)}
         />
         <button
           type="button"
@@ -94,7 +101,7 @@ export default function HomePage() {
           />
         ) : (
           <EmptyState
-            message={loader.status === 'loading' ? 'Đang tải bài nhạc…' : 'Mở một file MIDI để bắt đầu'}
+            message={loader.status === 'loading' ? 'Đang tải bài nhạc…' : 'Mở một file MIDI hoặc chọn “Bài mẫu”'}
           />
         )}
       </Panel>

@@ -43,3 +43,12 @@ npm run dev                  # http://localhost:5173
 **Salamander Grand Piano** (Alexander Holm, giấy phép CC-BY 3.0). Mặc định tải từ
 `https://tonejs.github.io/audio/salamander/`; có thể tự host bằng cách đặt
 `VITE_PIANO_SAMPLE_BASE_URL` trỏ tới thư mục chứa các file `A0.mp3`, `C1.mp3`, `Ds1.mp3`, …
+
+## MIDI
+
+- Mở file `.mid/.midi/.kar` (tối đa 5 MB) bằng nút **Mở MIDI…**, hoặc chọn **Bài mẫu**.
+- Mỗi nốt được đọc thành `pitch`, `octave`, `startTime`, `duration`, `velocity`, `track`, `hand`.
+- Tay trái/phải được xác định theo thứ tự: tên track (Right/Left, RH/LH, Treble/Bass, tay phải/trái…)
+  → cao độ trung bình khi có nhiều track → không xác định (file chỉ có 1 track không tên).
+- Bài mẫu `public/midi/ode-to-joy.mid` (Beethoven, phạm vi công cộng) được tạo bằng
+  `npm run generate:sample`.

@@ -3,10 +3,11 @@ import { useRef } from 'react'
 interface SongControlsProps {
   loading: boolean
   onOpenFile: (file: File) => void
+  onLoadSample: () => void
 }
 
-/** Mở file MIDI từ máy. */
-export default function SongControls({ loading, onOpenFile }: SongControlsProps) {
+/** Mở file MIDI từ máy hoặc tải bài mẫu. */
+export default function SongControls({ loading, onOpenFile, onLoadSample }: SongControlsProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const btn =
     'rounded-md border border-surface-600 bg-surface-800 px-2.5 py-1 text-xs text-slate-200 hover:border-accent disabled:opacity-50'
@@ -26,6 +27,9 @@ export default function SongControls({ loading, onOpenFile }: SongControlsProps)
       />
       <button type="button" className={btn} disabled={loading} onClick={() => inputRef.current?.click()}>
         Mở MIDI…
+      </button>
+      <button type="button" className={btn} disabled={loading} onClick={onLoadSample}>
+        Bài mẫu
       </button>
     </div>
   )
