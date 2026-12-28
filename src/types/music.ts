@@ -27,12 +27,16 @@ export interface NoteEvent {
   hand: Hand
 }
 
+/** Nguồn xác định tay trái/phải. */
+export type HandSource = 'track-name' | 'track-pitch' | 'none'
+
 export interface TrackInfo {
   index: number
   name: string
   instrument: string
   channel: number
   noteCount: number
+  hand: Hand
 }
 
 /** Bài nhạc đã được chuyển từ MIDI. */
@@ -46,4 +50,5 @@ export interface Song {
   tracks: TrackInfo[]
   /** Đã sắp xếp theo startTime, rồi theo cao độ */
   notes: NoteEvent[]
+  handSource: HandSource
 }

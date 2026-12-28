@@ -18,9 +18,15 @@ import { KEY_RANGE_PRESETS } from '../services/music/keyboardLayout'
 import type { NoteEvent, Song } from '../types'
 
 const NO_NOTES: readonly NoteEvent[] = []
+const HAND_SOURCE_LABEL: Record<Song['handSource'], string> = {
+  'track-name': 'tay theo tên track',
+  'track-pitch': 'tay theo cao độ track',
+  none: 'không xác định được tay',
+}
+
 function songSubtitle(song: Song | null): string {
   if (!song) return 'Chưa tải bài nhạc'
-  return `${song.title} · ${Math.round(song.bpm)} BPM · ${song.timeSignature.join('/')} · ${song.notes.length} nốt`
+  return `${song.title} · ${Math.round(song.bpm)} BPM · ${song.timeSignature.join('/')} · ${song.notes.length} nốt · ${HAND_SOURCE_LABEL[song.handSource]}`
 }
 
 export default function HomePage() {
