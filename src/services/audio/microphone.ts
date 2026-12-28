@@ -1,3 +1,5 @@
+import { AudioCapture, type AudioChunk, type CaptureStats } from './audioCapture'
+
 /**
  * Dịch vụ microphone: xin quyền, khởi tạo Web Audio API và đọc tín hiệu liên tục.
  *
@@ -31,10 +33,16 @@ export interface MicFrame {
 
 type StateListener = (state: MicState) => void
 type FrameListener = (frame: MicFrame) => void
+type ChunkListener = (chunk: AudioChunk) => void
 
 export interface MicrophoneDeps {
   getMediaDevices: () => MediaDevices | undefined
   createAudioContext: () => AudioContext
+  createCapture: (
+    context: AudioContext,
+    source: AudioNode,
+    onChunk: ChunkListener,
+  ) => Promise<Pick<AudioCapture, 'getStats' | 'dispose'>>
   /** Lập lịch đọc khung tiếp theo; trả về hàm huỷ */
   scheduleFrame: (cb: () => void) => () => void
   queryPermission?: () => Promise<PermissionStatus | null>
@@ -45,6 +53,7 @@ export const FFT_SIZE = 2048
 const defaultDeps: MicrophoneDeps = {
   getMediaDevices: () => (typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined),
   createAudioContext: () => new AudioContext({ latencyHint: 'interactive' }),
+  createCapture: (context, source, onChunk) => AudioCapture.create(context, source, onChunk),
   scheduleFrame: (cb) => {
     // rAF dừng khi tab ẩn; dùng setTimeout làm dự phòng để vẫn đọc tín hiệu.
     if (typeof document !== 'undefined' && !document.hidden && typeof requestAnimationFrame === 'function') {
@@ -99,6 +108,8 @@ export class MicrophoneService {
   private state: MicState = { status: 'off', error: null, deviceLabel: null, sampleRate: null }
   private stateListeners = new Set<StateListener>()
   private frameListeners = new Set<FrameListener>()
+  private chunkListeners = new Set<ChunkListener>()
+  private capture: Pick<AudioCapture, 'getStats' | 'dispose'> | null = null
   private stream: MediaStream | null = null
   private context: AudioContext | null = null
   private source: MediaStreamAudioSourceNode | null = null
@@ -131,6 +142,20 @@ export class MicrophoneService {
   onFrame(listener: FrameListener): () => void {
     this.frameListeners.add(listener)
     return () => this.frameListeners.delete(listener)
+  }
+
+  /**
+   * Nhận luồng mẫu thô liên tục, không chồng lấn (dùng cho phân tích âm thanh).
+   * Khác với onFrame: không phụ thuộc tốc độ vẽ màn hình nên không mất mẫu.
+   */
+  onChunk(listener: ChunkListener): () => void {
+    this.chunkListeners.add(listener)
+    return () => this.chunkListeners.delete(listener)
+  }
+
+  /** Thống kê thu nhận (số mẫu, số lần mất mẫu); null khi mic tắt. */
+  getCaptureStats(): CaptureStats | null {
+    return this.capture?.getStats() ?? null
   }
 
   /**
@@ -186,18 +211,31 @@ export class MicrophoneService {
 
     try {
       const context = this.deps.createAudioContext()
-      if (context.state === 'suspended') await context.resume()
+      this.stream = stream
+      this.context = context
       const source = context.createMediaStreamSource(stream)
       const analyser = context.createAnalyser()
       analyser.fftSize = FFT_SIZE
       analyser.smoothingTimeConstant = 0
       source.connect(analyser)
-      this.stream = stream
-      this.context = context
       this.source = source
       this.analyser = analyser
       this.buffer = new Float32Array(analyser.fftSize)
+      if (context.state === 'suspended') await context.resume()
+      const capture = await this.deps.createCapture(context, source, (chunk) => {
+        if (session === this.session) this.chunkListeners.forEach((l) => l(chunk))
+      })
+      if (session !== this.session) {
+        // Người dùng đã tắt trong lúc khởi tạo.
+        capture.dispose()
+        return
+      }
+      this.capture = capture
     } catch (err) {
+      if (session !== this.session) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       stream.getTracks().forEach((t) => t.stop())
       this.teardownAudio()
       this.setState({
@@ -289,6 +327,8 @@ export class MicrophoneService {
   }
 
   private teardownAudio() {
+    this.capture?.dispose()
+    this.capture = null
     try {
       this.source?.disconnect()
     } catch {

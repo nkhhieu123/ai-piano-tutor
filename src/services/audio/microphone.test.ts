@@ -34,7 +34,14 @@ function createFakes(signal: (i: number) => number = (i) => 0.5 * Math.sin(i / 5
   }
   const getUserMedia = vi.fn(async () => stream)
   let pendingFrame: (() => void) | null = null
+  const capture = { getStats: vi.fn(), dispose: vi.fn() }
+  let sendChunk: (samples: Float32Array) => void = () => {}
+  const createCapture = vi.fn<MicrophoneDeps['createCapture']>(async (_ctx, _src, onChunk) => {
+    sendChunk = (samples) => onChunk({ samples, startSample: 0, sampleRate: 48000 })
+    return capture
+  })
   const deps: Partial<MicrophoneDeps> = {
+    createCapture,
     getMediaDevices: () => ({ getUserMedia }) as unknown as MediaDevices,
     createAudioContext: () => context as unknown as AudioContext,
     scheduleFrame: (cb) => {
@@ -52,6 +59,9 @@ function createFakes(signal: (i: number) => number = (i) => 0.5 * Math.sin(i / 5
     source,
     analyser,
     getUserMedia,
+    capture,
+    createCapture,
+    sendChunk: (samples: Float32Array) => sendChunk(samples),
     /** Chạy khung đọc tín hiệu tiếp theo */
     runFrame: () => {
       const cb = pendingFrame
@@ -111,6 +121,39 @@ describe('MicrophoneService', () => {
     expect(frames).toHaveLength(3)
     expect(frames[0]).toEqual({ rms: 0.5, peak: 0.5, length: FFT_SIZE })
     expect(f.hasPendingFrame()).toBe(true)
+  })
+
+  it('chuyển tiếp luồng mẫu thô tới onChunk, ngừng khi tắt', async () => {
+    const f = createFakes()
+    const mic = new MicrophoneService(f.deps)
+    const onChunk = vi.fn()
+    mic.onChunk(onChunk)
+    await mic.start()
+    f.sendChunk(new Float32Array(1024))
+    expect(onChunk).toHaveBeenCalledTimes(1)
+    mic.stop()
+    expect(f.capture.dispose).toHaveBeenCalled()
+    f.sendChunk(new Float32Array(1024))
+    expect(onChunk).toHaveBeenCalledTimes(1)
+    expect(mic.getCaptureStats()).toBeNull()
+  })
+
+  it('tắt trong lúc đang khởi tạo bộ thu: giải phóng mic và giữ trạng thái tắt', async () => {
+    const f = createFakes()
+    let ready!: () => void
+    f.createCapture.mockImplementationOnce(async () => {
+      await new Promise<void>((r) => (ready = r))
+      return f.capture
+    })
+    const mic = new MicrophoneService(f.deps)
+    const pending = mic.start()
+    await vi.waitFor(() => expect(f.createCapture).toHaveBeenCalled())
+    mic.stop()
+    ready()
+    await pending
+    expect(mic.getState().status).toBe('off')
+    expect(f.track.stopped).toBe(true)
+    expect(f.capture.dispose).toHaveBeenCalled()
   })
 
   it('tắt microphone: dừng track, đóng AudioContext, ngừng đọc', async () => {
