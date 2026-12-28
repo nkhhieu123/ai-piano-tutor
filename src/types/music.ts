@@ -8,3 +8,15 @@ export interface KeyRange {
   low: number
   high: number
 }
+
+/** Một nốt nhạc trong bài (thời gian tính bằng giây). */
+export interface NoteEvent {
+  id: string
+  /** Số MIDI 0..127 */
+  midi: number
+  /** Tên nốt đầy đủ, ví dụ "C#4" */
+  name: string
+  startTime: number
+  duration: number
+  hand: Hand
+}

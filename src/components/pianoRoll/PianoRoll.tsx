@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { computeKeyboardLayout } from '../../services/music/keyboardLayout'
-import type { KeyRange } from '../../types'
+import type { KeyRange, NoteEvent } from '../../types'
 import { drawPianoRoll } from './pianoRollRenderer'
 
 export interface PianoRollProps {
+  notes: readonly NoteEvent[]
   range: KeyRange
   /** Thời điểm nằm tại vị trí cần chơi (giây) */
   currentTime: number
@@ -13,6 +14,7 @@ export interface PianoRollProps {
 }
 
 export default function PianoRoll({
+  notes,
   range,
   currentTime,
   pixelsPerSecond,
@@ -47,19 +49,20 @@ export default function PianoRoll({
     if (!ctx) return
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     drawPianoRoll(ctx, {
+      notes,
       layout,
       beatSeconds,
       beatsPerBar,
       viewport: { width: size.width, height: size.height, currentTime, pixelsPerSecond },
     })
-  }, [layout, beatSeconds, beatsPerBar, size, currentTime, pixelsPerSecond])
+  }, [notes, layout, beatSeconds, beatsPerBar, size, currentTime, pixelsPerSecond])
 
   return (
     <div ref={containerRef} data-testid="piano-roll" className="relative h-full w-full overflow-hidden">
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Piano Roll"
+        aria-label={`Piano Roll: ${notes.length} nốt`}
         className="absolute inset-0 h-full w-full"
       />
     </div>

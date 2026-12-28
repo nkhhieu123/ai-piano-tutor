@@ -1,8 +1,15 @@
 import type { KeyboardLayout } from '../../services/music/keyboardLayout'
+import type { Hand, NoteEvent } from '../../types'
 
 export const DEFAULT_PIXELS_PER_SECOND = 160
 /** Khoảng cách từ vạch thời điểm cần chơi tới đáy Piano Roll (px). */
 export const HIT_LINE_OFFSET = 28
+
+export const NOTE_COLORS: Record<Hand, { fill: string; border: string }> = {
+  right: { fill: '#16a34a', border: '#14532d' },
+  left: { fill: '#ea8a0c', border: '#7c2d12' },
+  unknown: { fill: '#0284c7', border: '#0c4a6e' },
+}
 
 export interface Viewport {
   width: number
@@ -34,7 +41,22 @@ export function gridStep(pps: number, beatSeconds?: number): number {
   return step
 }
 
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  r: { x: number; y: number; width: number; height: number },
+  radius: number) {
+  const rad = Math.min(radius, r.width / 2, r.height / 2)
+  ctx.beginPath()
+  ctx.moveTo(r.x + rad, r.y)
+  ctx.arcTo(r.x + r.width, r.y, r.x + r.width, r.y + r.height, rad)
+  ctx.arcTo(r.x + r.width, r.y + r.height, r.x, r.y + r.height, rad)
+  ctx.arcTo(r.x, r.y + r.height, r.x, r.y, rad)
+  ctx.arcTo(r.x, r.y, r.x + r.width, r.y, rad)
+  ctx.closePath()
+}
+
 export interface DrawOptions {
+  notes: readonly NoteEvent[]
   layout: KeyboardLayout
   viewport: Viewport
   beatSeconds?: number
@@ -42,9 +64,9 @@ export interface DrawOptions {
   beatsPerBar?: number
 }
 
-/** Vẽ lưới thời gian và cao độ của Piano Roll. */
-export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions): void {
-  const { layout, viewport: vp, beatSeconds, beatsPerBar = 4 } = opts
+/** Vẽ toàn bộ Piano Roll. Trả về số nốt đã vẽ. */
+export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions): number {
+  const { notes, layout, viewport: vp, beatSeconds, beatsPerBar = 4 } = opts
   const { width, height } = vp
   ctx.clearRect(0, 0, width, height)
   ctx.fillStyle = '#0b0d12'
@@ -80,4 +102,29 @@ export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions):
       ctx.fillText(label, 4, y - 2)
     }
   }
+
+  // Thanh nốt.
+  let drawn = 0
+  for (const note of notes) {
+    const key = layout.byMidi.get(note.midi)
+    if (!key) continue
+    const y = timeToY(note.startTime + note.duration, vp)
+    const rect = { x: key.x * width, y, width: key.width * width, height: timeToY(note.startTime, vp) - y }
+    const colors = NOTE_COLORS[note.hand]
+    ctx.fillStyle = colors.fill
+    roundRect(ctx, rect, 4)
+    ctx.fill()
+    ctx.strokeStyle = colors.border
+    ctx.lineWidth = 1
+    ctx.stroke()
+    if (rect.width >= 14 && rect.height >= 14) {
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'
+      ctx.textBaseline = 'bottom'
+      ctx.textAlign = 'center'
+      ctx.fillText(note.name.replace(/\d+$/, ''), rect.x + rect.width / 2, rect.y + rect.height - 2)
+      ctx.textAlign = 'start'
+    }
+    drawn++
+  }
+  return drawn
 }
