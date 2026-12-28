@@ -135,7 +135,7 @@ export default function HomePage() {
         </div>
       )}
       <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} />
-      {mic.status === 'on' && <AnalysisPanel frame={analysis} />}
+      {mic.status === 'on' && <AnalysisPanel analysis={analysis} />}
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
         {song ? (
           <PianoRoll

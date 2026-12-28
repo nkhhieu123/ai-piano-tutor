@@ -1,20 +1,32 @@
 import { render, screen } from '@testing-library/react'
+import type { LiveAnalysis } from '../hooks/useAudioAnalysis'
 import AnalysisPanel from './AnalysisPanel'
 
-const frame = { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true }
+const analysis: LiveAnalysis = {
+  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null },
+  onsetCount: 0,
+  lastOnset: null,
+}
 
 describe('AnalysisPanel', () => {
   it('chờ dữ liệu khi chưa có khung nào', () => {
-    render(<AnalysisPanel frame={null} />)
+    render(<AnalysisPanel analysis={null} />)
     expect(screen.getByText(/Đang chờ tín hiệu/)).toBeInTheDocument()
   })
 
   it('hiển thị mức tín hiệu và nhiễu nền', () => {
-    const { rerender } = render(<AnalysisPanel frame={frame} />)
+    const { rerender } = render(<AnalysisPanel analysis={analysis} />)
     expect(screen.getByTestId('analysis-signal')).toHaveTextContent('Có tín hiệu')
     expect(screen.getByText('Mức -20 dB')).toBeInTheDocument()
     expect(screen.getByText('Nhiễu nền -62 dB')).toBeInTheDocument()
-    rerender(<AnalysisPanel frame={{ ...frame, signal: false }} />)
+    rerender(<AnalysisPanel analysis={{ ...analysis, frame: { ...analysis.frame, signal: false } }} />)
     expect(screen.getByTestId('analysis-signal')).toHaveTextContent('Im lặng')
+  })
+
+  it('hiển thị lần đánh nốt gần nhất', () => {
+    const { rerender } = render(<AnalysisPanel analysis={analysis} />)
+    expect(screen.getByTestId('analysis-onset')).toHaveTextContent('Chưa nghe thấy nốt nào')
+    rerender(<AnalysisPanel analysis={{ ...analysis, onsetCount: 3, lastOnset: { time: 2.016, strength: 2 } }} />)
+    expect(screen.getByTestId('analysis-onset')).toHaveTextContent('Đã nghe 3 lần đánh, gần nhất lúc 2.02 s')
   })
 })

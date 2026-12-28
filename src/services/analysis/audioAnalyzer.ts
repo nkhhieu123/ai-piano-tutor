@@ -1,9 +1,11 @@
 import { FrameAssembler } from './frameAssembler'
 import { HighPassFilter, NoiseGate, rmsOf, toDb } from './noiseFilter'
+import { OnsetDetector, type Onset } from './onsetDetector'
+import { SpectrumAnalyzer } from './spectrum'
 
 export const FRAME_SIZE = 4096
 export const HOP_SIZE = 512
-/** Phần cuối khung dùng để đo mức tức thời (~21 ms ở 48 kHz) */
+/** Phần cuối khung dùng để đo mức tức thời và bắt đầu nốt (~21 ms ở 48 kHz) */
 export const SHORT_WINDOW = 1024
 
 /** Kết quả phân tích một khung. */
@@ -14,18 +16,23 @@ export interface AnalysisFrame {
   noiseFloorDb: number
   /** Có tín hiệu nổi trên nhiễu nền */
   signal: boolean
+  /** Nốt vừa được đánh (phát hiện ở khung này), nếu có */
+  onset: Onset | null
 }
 
-/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu. */
+/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu nốt. */
 export class AudioAnalyzer {
   private readonly highPass: HighPassFilter
   private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
   private readonly gate = new NoiseGate()
+  private readonly shortSpectrum = new SpectrumAnalyzer(SHORT_WINDOW)
+  private readonly onsets: OnsetDetector
   readonly sampleRate: number
 
   constructor(sampleRate: number) {
     this.sampleRate = sampleRate
     this.highPass = new HighPassFilter(sampleRate)
+    this.onsets = new OnsetDetector(sampleRate, SHORT_WINDOW)
   }
 
   push(samples: Float32Array, onFrame: (frame: AnalysisFrame) => void): void {
@@ -35,6 +42,9 @@ export class AudioAnalyzer {
   private analyze(frame: Float32Array, start: number): AnalysisFrame {
     const levelDb = toDb(rmsOf(frame, FRAME_SIZE - SHORT_WINDOW))
     const { floorDb, open } = this.gate.update(levelDb, HOP_SIZE / this.sampleRate)
-    return { time: (start + FRAME_SIZE) / this.sampleRate, levelDb, noiseFloorDb: floorDb, signal: open }
+    const time = (start + FRAME_SIZE) / this.sampleRate
+    const spectrum = this.shortSpectrum.magnitudes(frame, FRAME_SIZE - SHORT_WINDOW)
+    const onset = this.onsets.update(spectrum, time - SHORT_WINDOW / 2 / this.sampleRate, open)
+    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset }
   }
 }
