@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { computeKeyboardLayout, type KeyGeometry } from '../../services/music/keyboardLayout'
 import { midiToNoteName, octaveOf, pitchClassOf } from '../../services/music/noteUtils'
 import type { Hand, KeyRange } from '../../types'
@@ -32,7 +32,7 @@ function keyClass(key: KeyGeometry, pressed: boolean, requested: Hand | undefine
   return `${color} h-full rounded-b-md border border-zinc-500`
 }
 
-export default function PianoKeyboard({
+function PianoKeyboard({
   range,
   requestedKeys,
   onKeyDown,
@@ -145,3 +145,5 @@ export default function PianoKeyboard({
     </div>
   )
 }
+
+export default memo(PianoKeyboard)
