@@ -1,4 +1,6 @@
+import { useMemo, useState } from 'react'
 import AudioStatus from '../components/AudioStatus'
+import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
 import PianoKeyboard from '../components/keyboard/PianoKeyboard'
 import EmptyState from '../components/layout/EmptyState'
 import Panel from '../components/layout/Panel'
@@ -7,10 +9,15 @@ import NoteInfoPanel from '../components/NoteInfoPanel'
 import ProgressBar from '../components/ProgressBar'
 import { usePianoAudio } from '../hooks/usePianoAudio'
 import { appConfig } from '../services/config'
-import { FULL_PIANO_RANGE } from '../services/music/keyboardLayout'
+import { KEY_RANGE_PRESETS } from '../services/music/keyboardLayout'
 
 export default function HomePage() {
   const audio = usePianoAudio()
+  const [rangeId, setRangeId] = useState(KEY_RANGE_PRESETS[0].id)
+  const range = useMemo(
+    () => (KEY_RANGE_PRESETS.find((p) => p.id === rangeId) ?? KEY_RANGE_PRESETS[0]).range,
+    [rangeId],
+  )
 
   return (
     <div className="flex h-full flex-col bg-surface-950">
@@ -18,7 +25,10 @@ export default function HomePage() {
         title={appConfig.appName}
         subtitle="Chưa tải bài nhạc"
         actions={
-          <AudioStatus status={audio.status} error={audio.error} onRetry={audio.retry} />
+          <>
+            <KeyRangeSelector value={rangeId} onChange={setRangeId} />
+            <AudioStatus status={audio.status} error={audio.error} onRetry={audio.retry} />
+          </>
         }
       />
       <NoteInfoPanel current={[]} upcoming={[]} />
@@ -26,7 +36,7 @@ export default function HomePage() {
         <EmptyState message="Chưa có bài nhạc để hiển thị" />
       </Panel>
       <Panel label="Bàn phím Piano" className="h-40 shrink-0 border-t-4 border-red-900/80 bg-surface-900">
-        <PianoKeyboard range={FULL_PIANO_RANGE} onKeyDown={audio.noteOn} onKeyUp={audio.noteOff} />
+        <PianoKeyboard range={range} onKeyDown={audio.noteOn} onKeyUp={audio.noteOff} />
       </Panel>
       <ProgressBar currentTime={0} duration={0} />
     </div>

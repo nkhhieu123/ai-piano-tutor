@@ -36,4 +36,13 @@ describe('App', () => {
     fireEvent.pointerUp(window, { pointerId: 1 })
     expect(sampler.noteOff).toHaveBeenCalledWith(60)
   })
+
+  it('đổi số quãng tám hiển thị', () => {
+    render(<App />)
+    expect(screen.getAllByRole('button', { name: /^[A-G]#?\d$/ })).toHaveLength(88)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Số quãng tám hiển thị' }), {
+      target: { value: '25' },
+    })
+    expect(screen.getAllByRole('button', { name: /^[A-G]#?\d$/ })).toHaveLength(25)
+  })
 })

@@ -1,4 +1,4 @@
-import { computeKeyboardLayout, FULL_PIANO_RANGE, normalizeRange } from './keyboardLayout'
+import { computeKeyboardLayout, FULL_PIANO_RANGE, KEY_RANGE_PRESETS, normalizeRange } from './keyboardLayout'
 
 describe('keyboardLayout', () => {
   it('88 phím gồm 52 phím trắng và 36 phím đen', () => {
@@ -30,5 +30,10 @@ describe('keyboardLayout', () => {
     expect(normalizeRange({ low: 61, high: 70 })).toEqual({ low: 60, high: 71 })
     expect(normalizeRange({ low: 0, high: 127 })).toEqual(FULL_PIANO_RANGE)
     expect(normalizeRange({ low: 72, high: 60 })).toEqual({ low: 60, high: 72 })
+  })
+
+  it('các preset có số phím đúng', () => {
+    const counts = KEY_RANGE_PRESETS.map((p) => computeKeyboardLayout(p.range).keys.length)
+    expect(counts).toEqual([88, 61, 49, 37, 25])
   })
 })

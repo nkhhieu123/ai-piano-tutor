@@ -21,6 +21,21 @@ export interface KeyboardLayout {
 /** Độ rộng phím đen so với phím trắng. */
 export const BLACK_KEY_WIDTH_RATIO = 0.6
 
+export interface KeyRangePreset {
+  id: string
+  label: string
+  range: KeyRange
+}
+
+/** Các chế độ hiển thị số quãng tám. */
+export const KEY_RANGE_PRESETS: readonly KeyRangePreset[] = [
+  { id: '88', label: '88 phím (A0–C8)', range: { low: 21, high: 108 } },
+  { id: '61', label: '5 quãng (C2–C7)', range: { low: 36, high: 96 } },
+  { id: '49', label: '4 quãng (C2–C6)', range: { low: 36, high: 84 } },
+  { id: '37', label: '3 quãng (C3–C6)', range: { low: 48, high: 84 } },
+  { id: '25', label: '2 quãng (C3–C5)', range: { low: 48, high: 72 } },
+]
+
 export const FULL_PIANO_RANGE: KeyRange = { low: PIANO_LOWEST_MIDI, high: PIANO_HIGHEST_MIDI }
 
 /**

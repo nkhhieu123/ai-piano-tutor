@@ -25,6 +25,13 @@ describe('PianoKeyboard', () => {
     expect(screen.getByRole('button', { name: 'C#4' })).toHaveTextContent('')
   })
 
+  it('hiển thị nhiều quãng tám theo khoảng được chọn', () => {
+    const { rerender } = render(<PianoKeyboard range={{ low: 48, high: 72 }} />)
+    expect(screen.getAllByRole('button')).toHaveLength(25)
+    rerender(<PianoKeyboard range={{ low: 36, high: 96 }} />)
+    expect(screen.getAllByRole('button')).toHaveLength(61)
+  })
+
   it('click phím gọi onKeyDown/onKeyUp', () => {
     const onKeyDown = vi.fn()
     const onKeyUp = vi.fn()
