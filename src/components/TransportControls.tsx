@@ -16,18 +16,21 @@ const MAIN_LABEL: Record<PlaybackState, string> = {
   idle: 'Phát',
   playing: 'Tạm dừng',
   paused: 'Tiếp tục',
+  ended: 'Phát lại',
 }
 
 const MAIN_ICON: Record<PlaybackState, string> = {
   idle: '▶',
   playing: '❚❚',
   paused: '▶',
+  ended: '↻',
 }
 
 const STATE_TEXT: Record<PlaybackState, string> = {
   idle: '',
   playing: 'Đang phát',
   paused: 'Đã tạm dừng',
+  ended: 'Đã phát hết bài',
 }
 
 export default function TransportControls({

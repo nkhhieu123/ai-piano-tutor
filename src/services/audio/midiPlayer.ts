@@ -10,7 +10,7 @@ export interface NoteOutput {
   stopAll(): void
 }
 
-export type PlaybackState = 'idle' | 'playing' | 'paused'
+export type PlaybackState = 'idle' | 'playing' | 'paused' | 'ended'
 
 export interface PlayerSnapshot {
   state: PlaybackState
@@ -138,10 +138,10 @@ export class MidiPlayer {
     return () => this.listeners.delete(listener)
   }
 
-  /** Phát từ vị trí hiện tại. */
+  /** Phát từ vị trí hiện tại; nếu đã hết bài thì phát lại từ đầu. */
   play(): void {
     if (!this.canPlay() || this.state === 'playing') return
-    const from = this.position >= this.duration ? 0 : this.position
+    const from = this.state === 'ended' || this.position >= this.duration ? 0 : this.position
     this.startAt(from)
   }
 
@@ -184,6 +184,7 @@ export class MidiPlayer {
       return
     }
     this.position = target
+    if (this.state === 'ended') this.state = target >= this.duration ? 'ended' : 'paused'
     this.emit()
   }
 
@@ -247,11 +248,11 @@ export class MidiPlayer {
       }
     }
     if (this.getCurrentTime() >= this.duration) {
-      // Hết bài: về đầu bài; các nốt cuối đã có note-off nên tự tắt.
+      // Kết thúc bài: các nốt cuối đã có note-off nên tự tắt tự nhiên.
       if (this.timer !== null) clearInterval(this.timer)
       this.timer = null
-      this.position = 0
-      this.state = 'idle'
+      this.position = this.duration
+      this.state = 'ended'
       this.emit()
     }
   }

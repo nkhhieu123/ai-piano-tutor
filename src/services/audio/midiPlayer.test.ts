@@ -124,6 +124,21 @@ describe('MidiPlayer', () => {
     expect(ons().at(-1)!.midi).toBe(60)
   })
 
+  it('kết thúc bài: trạng thái ended ở cuối bài, Play phát lại từ đầu', () => {
+    const { player, ons, advance } = setup()
+    const states: string[] = []
+    player.subscribe((s) => states.push(s.state))
+    player.play()
+    advance(2.5)
+    expect(player.getState()).toBe('ended')
+    expect(player.getCurrentTime()).toBe(DURATION)
+    expect(states.at(-1)).toBe('ended')
+    const before = ons().length
+    player.play()
+    expect(player.getCurrentTime()).toBeCloseTo(0)
+    expect(ons().slice(before)[0].midi).toBe(60)
+  })
+
   it('tốc độ 0.5×: bài chạy chậm gấp đôi, nốt được lên lịch giãn ra', () => {
     const { player, ons, advance } = setup()
     player.setRate(0.5)

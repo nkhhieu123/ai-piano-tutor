@@ -52,3 +52,15 @@ npm run dev                  # http://localhost:5173
   → cao độ trung bình khi có nhiều track → không xác định (file chỉ có 1 track không tên).
 - Bài mẫu `public/midi/ode-to-joy.mid` (Beethoven, phạm vi công cộng) được tạo bằng
   `npm run generate:sample`.
+
+## Điều khiển phát nhạc
+
+| Điều khiển | Chức năng |
+| --- | --- |
+| **Phát / Tạm dừng / Tiếp tục** (phím `Space`) | Tạm dừng giữ nguyên vị trí, tiếp tục đúng chỗ đã dừng |
+| **⏮** | Phát lại từ đầu |
+| **Tốc độ** | 25%–200% (nhấp đúp để về 100%), áp dụng ngay khi đang phát |
+| **Âm lượng** | 0–100% cho cả bàn phím và phát MIDI |
+| **Thanh tiến độ / cuộn Piano Roll** | Tua tới vị trí bất kỳ |
+
+Khi hết bài, trình phát dừng ở cuối và nút chính chuyển thành **Phát lại**.
