@@ -20,3 +20,22 @@ export interface NoteEvent {
   duration: number
   hand: Hand
 }
+
+export interface TrackInfo {
+  index: number
+  name: string
+  instrument: string
+  channel: number
+  noteCount: number
+}
+
+/** Bài nhạc đã được chuyển từ MIDI. */
+export interface Song {
+  title: string
+  /** Thời điểm kết thúc nốt cuối cùng (giây) */
+  duration: number
+  /** Tempo đầu bài */
+  bpm: number
+  timeSignature: [number, number]
+  tracks: TrackInfo[]
+}
