@@ -2,6 +2,8 @@ import type { KeyboardLayout } from '../../services/music/keyboardLayout'
 import { getNotesInWindow } from '../../services/music/noteQueries'
 import type { Hand, NoteEvent } from '../../types'
 
+export const MIN_PIXELS_PER_SECOND = 40
+export const MAX_PIXELS_PER_SECOND = 640
 export const DEFAULT_PIXELS_PER_SECOND = 160
 /** Khoảng cách từ vạch thời điểm cần chơi tới đáy Piano Roll (px). */
 export const HIT_LINE_OFFSET = 28
@@ -24,6 +26,10 @@ export interface NoteRect {
   y: number
   width: number
   height: number
+}
+
+export function clampZoom(pps: number): number {
+  return Math.min(Math.max(pps, MIN_PIXELS_PER_SECOND), MAX_PIXELS_PER_SECOND)
 }
 
 export function hitLineY(vp: Pick<Viewport, 'height'>): number {

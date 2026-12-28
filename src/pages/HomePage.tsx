@@ -22,6 +22,12 @@ export default function HomePage() {
     () => (KEY_RANGE_PRESETS.find((p) => p.id === rangeId) ?? KEY_RANGE_PRESETS[0]).range,
     [rangeId],
   )
+  const [pixelsPerSecond, setPixelsPerSecond] = useState(DEFAULT_PIXELS_PER_SECOND)
+  const [viewTime, setViewTime] = useState(0)
+
+  // Bài nhạc được nạp từ MIDI (Task 1.5).
+  const notes = NO_NOTES
+  const duration = 0
 
   return (
     <div className="flex h-full flex-col bg-surface-950">
@@ -37,12 +43,24 @@ export default function HomePage() {
       />
       <NoteInfoPanel current={[]} upcoming={[]} />
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
-        <PianoRoll notes={NO_NOTES} range={range} currentTime={0} pixelsPerSecond={DEFAULT_PIXELS_PER_SECOND} />
+        <PianoRoll
+          notes={notes}
+          range={range}
+          currentTime={viewTime}
+          duration={duration}
+          pixelsPerSecond={pixelsPerSecond}
+          onScrollTime={setViewTime}
+          onZoomChange={setPixelsPerSecond}
+        />
       </Panel>
       <Panel label="Bàn phím Piano" className="h-40 shrink-0 border-t-4 border-red-900/80 bg-surface-900">
-        <PianoKeyboard range={range} onKeyDown={audio.noteOn} onKeyUp={audio.noteOff} />
+        <PianoKeyboard
+          range={range}
+          onKeyDown={audio.noteOn}
+          onKeyUp={audio.noteOff}
+        />
       </Panel>
-      <ProgressBar currentTime={0} duration={0} />
+      <ProgressBar currentTime={viewTime} duration={duration} onSeek={setViewTime} />
     </div>
   )
 }

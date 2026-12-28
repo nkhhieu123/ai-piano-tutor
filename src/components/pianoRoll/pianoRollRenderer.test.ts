@@ -1,6 +1,18 @@
 import { computeKeyboardLayout, FULL_PIANO_RANGE } from '../../services/music/keyboardLayout'
 import { makeNote } from '../../test/fixtures'
-import { drawPianoRoll, gridStep, HIT_LINE_OFFSET, NOTE_COLORS, noteRect, timeToY, visibleTimeRange, type Viewport } from './pianoRollRenderer'
+import {
+  clampZoom,
+  drawPianoRoll,
+  gridStep,
+  HIT_LINE_OFFSET,
+  MAX_PIXELS_PER_SECOND,
+  MIN_PIXELS_PER_SECOND,
+  NOTE_COLORS,
+  noteRect,
+  timeToY,
+  visibleTimeRange,
+  type Viewport,
+} from './pianoRollRenderer'
 
 const layout = computeKeyboardLayout(FULL_PIANO_RANGE)
 const vp: Viewport = { width: 1040, height: 600, currentTime: 10, pixelsPerSecond: 100 }
@@ -49,6 +61,11 @@ describe('pianoRollRenderer', () => {
     drawPianoRoll(ctx, { notes, layout, viewport: vp, maxDuration: 1 })
     expect(fills).toContain(NOTE_COLORS.right.fill)
     expect(fills).toContain(NOTE_COLORS.left.fill)
+  })
+
+  it('giới hạn zoom', () => {
+    expect(clampZoom(1)).toBe(MIN_PIXELS_PER_SECOND)
+    expect(clampZoom(99999)).toBe(MAX_PIXELS_PER_SECOND)
   })
 
   it('bước lưới giãn ra khi thu nhỏ', () => {
