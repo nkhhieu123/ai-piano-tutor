@@ -1,14 +1,16 @@
 import type { NoteEvent } from '../../types'
 
-/** Đầu ra âm thanh mà trình phát cần (PianoSampler đáp ứng interface này). */
+/** Đầu ra âm thanh mà trình phát cần (PianoSampler.playbackOutput đáp ứng interface này). */
 export interface NoteOutput {
   /** Thời gian hiện tại của đồng hồ âm thanh (giây) */
   now(): number
-  playNote(midi: number, duration: number, time: number, velocity: number): void
-  releaseAll(): void
+  noteOn(midi: number, time: number, velocity: number): void
+  noteOff(midi: number, time: number): void
+  /** Dừng ngay mọi nốt đang vang hoặc đã lên lịch */
+  stopAll(): void
 }
 
-export type PlaybackState = 'stopped' | 'playing' | 'ended'
+export type PlaybackState = 'idle' | 'playing' | 'paused'
 
 export interface PlayerSnapshot {
   state: PlaybackState
@@ -17,7 +19,7 @@ export interface PlayerSnapshot {
 }
 
 export interface MidiPlayerOptions {
-  /** Lên lịch trước bao nhiêu giây */
+  /** Lên lịch trước bao nhiêu giây (thời gian thực) */
   lookahead?: number
   /** Chu kỳ lên lịch (ms) */
   intervalMs?: number
@@ -25,32 +27,49 @@ export interface MidiPlayerOptions {
   startDelay?: number
 }
 
+interface ScheduledEvent {
+  time: number
+  type: 'on' | 'off'
+  note: NoteEvent
+}
+
 type Listener = (snapshot: PlayerSnapshot) => void
 
-/** Chỉ số nốt đầu tiên có startTime ≥ time. */
-function lowerBound(notes: readonly NoteEvent[], time: number): number {
+/** Danh sách sự kiện note-on/off theo thời gian; note-off đứng trước note-on khi trùng thời điểm. */
+export function buildEvents(notes: readonly NoteEvent[]): ScheduledEvent[] {
+  const events: ScheduledEvent[] = []
+  for (const note of notes) {
+    events.push({ time: note.startTime, type: 'on', note })
+    events.push({ time: note.startTime + note.duration, type: 'off', note })
+  }
+  return events.sort((a, b) => a.time - b.time || (a.type === b.type ? 0 : a.type === 'off' ? -1 : 1))
+}
+
+function firstEventAtOrAfter(events: readonly ScheduledEvent[], time: number): number {
   let lo = 0
-  let hi = notes.length
+  let hi = events.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
-    if (notes[mid].startTime < time) lo = mid + 1
+    if (events[mid].time < time) lo = mid + 1
     else hi = mid
   }
   return lo
 }
 
 /**
- * Trình phát MIDI dùng bộ lập lịch "lookahead": định kỳ lên lịch các nốt
- * sắp tới theo đồng hồ AudioContext, nên thời gian phát chính xác kể cả
- * khi luồng chính bận. Vị trí phát được suy ra từ đồng hồ âm thanh.
+ * Trình phát MIDI dùng bộ lập lịch "lookahead": định kỳ lên lịch các sự kiện
+ * sắp tới theo đồng hồ AudioContext, nên thời gian phát chính xác kể cả khi
+ * luồng chính bận. Vị trí phát được suy ra từ đồng hồ âm thanh:
+ *
+ *   songTime = songAnchor + (ctxNow − ctxAnchor)
  */
 export class MidiPlayer {
-  private notes: readonly NoteEvent[] = []
+  private events: ScheduledEvent[] = []
+  private noteCount = 0
   private duration = 0
-  private state: PlaybackState = 'stopped'
-  /** Vị trí (giây) khi không phát */
+  private state: PlaybackState = 'idle'
+  /** Vị trí (giây trong bài) khi không phát */
   private position = 0
-  /** Mốc đồng bộ: songAnchor ứng với ctxAnchor */
   private ctxAnchor = 0
   private songAnchor = 0
   private nextIndex = 0
@@ -68,13 +87,14 @@ export class MidiPlayer {
     this.startDelay = options.startDelay ?? 0.05
   }
 
-  /** Nạp bài mới (dừng bài đang phát). */
+  /** Nạp bài mới (dừng bài đang phát, về đầu bài). */
   load(notes: readonly NoteEvent[], duration: number): void {
     this.halt()
-    this.notes = notes
+    this.events = buildEvents(notes)
+    this.noteCount = notes.length
     this.duration = Math.max(0, duration)
     this.position = 0
-    this.state = 'stopped'
+    this.state = 'idle'
     this.emit()
   }
 
@@ -86,7 +106,7 @@ export class MidiPlayer {
     return this.duration
   }
 
-  /** Vị trí hiện tại (giây), được giới hạn trong [0, duration]. */
+  /** Vị trí hiện tại (giây trong bài), giới hạn trong [0, duration]. */
   getCurrentTime(): number {
     if (this.state !== 'playing') return this.position
     const t = this.songAnchor + (this.output.now() - this.ctxAnchor)
@@ -102,35 +122,52 @@ export class MidiPlayer {
     return () => this.listeners.delete(listener)
   }
 
-  /** Phát từ vị trí `from` (mặc định: vị trí hiện tại; nếu đã hết bài thì từ đầu). */
-  play(from?: number): void {
-    if (this.notes.length === 0 || this.duration <= 0) return
-    let start = from ?? this.getCurrentTime()
-    if (start >= this.duration) start = 0
-    this.halt()
-    this.startAt(Math.max(0, start))
+  /** Phát từ vị trí hiện tại. */
+  play(): void {
+    if (!this.canPlay() || this.state === 'playing') return
+    const from = this.position >= this.duration ? 0 : this.position
+    this.startAt(from)
   }
 
-  /** Dừng và giữ nguyên vị trí. */
-  stop(): void {
-    if (this.state === 'playing') this.position = this.getCurrentTime()
+  /** Tạm dừng, giữ nguyên vị trí. */
+  pause(): void {
+    if (this.state !== 'playing') return
+    this.position = this.getCurrentTime()
     this.halt()
-    if (this.state !== 'stopped') {
-      this.state = 'stopped'
-      this.emit()
-    }
+    this.state = 'paused'
+    this.emit()
+  }
+
+  /** Tiếp tục từ vị trí đã tạm dừng. */
+  resume(): void {
+    if (this.state !== 'paused' || !this.canPlay()) return
+    this.startAt(this.position)
+  }
+
+  /** Phát lại từ đầu bài. */
+  restart(): void {
+    if (!this.canPlay()) return
+    this.halt()
+    this.startAt(0)
+  }
+
+  /** Dừng hẳn và về đầu bài. */
+  stop(): void {
+    this.halt()
+    this.position = 0
+    this.state = 'idle'
+    this.emit()
   }
 
   /** Di chuyển tới vị trí mới; nếu đang phát thì tiếp tục phát từ đó. */
   seek(time: number): void {
-    const target = Math.min(Math.max(time, 0), this.duration)
+    const target = Math.min(Math.max(Number.isFinite(time) ? time : 0, 0), this.duration)
     if (this.state === 'playing') {
       this.halt()
       this.startAt(target)
       return
     }
     this.position = target
-    if (this.state === 'ended') this.state = 'stopped'
     this.emit()
   }
 
@@ -139,35 +176,49 @@ export class MidiPlayer {
     this.listeners.clear()
   }
 
+  private canPlay(): boolean {
+    return this.noteCount > 0 && this.duration > 0
+  }
+
   private startAt(songTime: number) {
-    this.songAnchor = songTime
+    const start = Math.min(Math.max(songTime, 0), this.duration)
+    this.songAnchor = start
     this.ctxAnchor = this.output.now() + this.startDelay
-    this.nextIndex = lowerBound(this.notes, songTime)
+    this.nextIndex = firstEventAtOrAfter(this.events, start)
     this.state = 'playing'
-    this.tick()
-    this.timer = setInterval(() => this.tick(), this.intervalMs)
     this.emit()
+    this.tick()
+    if (this.state === 'playing') this.timer = setInterval(() => this.tick(), this.intervalMs)
   }
 
   private halt() {
     if (this.timer !== null) clearInterval(this.timer)
     this.timer = null
-    if (this.state === 'playing') this.output.releaseAll()
+    if (this.state === 'playing') this.output.stopAll()
+  }
+
+  private toCtxTime(songTime: number): number {
+    return this.ctxAnchor + (songTime - this.songAnchor)
   }
 
   private tick() {
     const now = this.output.now()
     const horizon = this.songAnchor + (now + this.lookahead - this.ctxAnchor)
-    while (this.nextIndex < this.notes.length && this.notes[this.nextIndex].startTime < horizon) {
-      const n = this.notes[this.nextIndex++]
-      const at = this.ctxAnchor + (n.startTime - this.songAnchor)
-      this.output.playNote(n.midi, n.duration, Math.max(at, now), n.velocity)
+    while (this.nextIndex < this.events.length && this.events[this.nextIndex].time < horizon) {
+      const ev = this.events[this.nextIndex++]
+      const at = Math.max(this.toCtxTime(ev.time), now)
+      if (ev.type === 'on') {
+        this.output.noteOn(ev.note.midi, at, ev.note.velocity)
+      } else {
+        this.output.noteOff(ev.note.midi, at)
+      }
     }
     if (this.getCurrentTime() >= this.duration) {
+      // Hết bài: về đầu bài; các nốt cuối đã có note-off nên tự tắt.
       if (this.timer !== null) clearInterval(this.timer)
       this.timer = null
-      this.position = this.duration
-      this.state = 'ended'
+      this.position = 0
+      this.state = 'idle'
       this.emit()
     }
   }

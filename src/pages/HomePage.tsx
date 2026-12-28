@@ -10,6 +10,7 @@ import PianoRoll from '../components/pianoRoll/PianoRoll'
 import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRenderer'
 import ProgressBar from '../components/ProgressBar'
 import SongControls from '../components/SongControls'
+import TransportControls from '../components/TransportControls'
 import { useMidiPlayer } from '../hooks/useMidiPlayer'
 import { useNoteGuide } from '../hooks/useNoteGuide'
 import { usePianoAudio } from '../hooks/usePianoAudio'
@@ -48,10 +49,25 @@ export default function HomePage() {
     void loadUrl(SAMPLE_SONG_URL)
   }, [loadUrl])
 
+  // Phím Space: phát / tạm dừng / tiếp tục (trừ khi đang thao tác trên control khác).
+  const { toggle } = player
+  const canPlay = Boolean(song) && audio.status === 'ready'
+  useEffect(() => {
+    if (!canPlay) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('button, input, select, textarea, [role=slider]')) return
+      e.preventDefault()
+      toggle()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [canPlay, toggle])
+
   const notes = song?.notes ?? NO_NOTES
   const guide = useNoteGuide(notes, player.currentTime)
   const beatSeconds = song ? (60 / song.bpm) * (4 / song.timeSignature[1]) : undefined
-  const isPlaying = player.state === 'playing'
   const error = loader.error ?? player.error
 
   return (
@@ -71,14 +87,12 @@ export default function HomePage() {
           onOpenFile={(f) => void loader.loadFile(f)}
           onLoadSample={() => void loadUrl(SAMPLE_SONG_URL)}
         />
-        <button
-          type="button"
-          disabled={!song || audio.status !== 'ready'}
-          onClick={() => (isPlaying ? player.stop() : void player.play())}
-          className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-surface-950 hover:bg-sky-300 disabled:opacity-40"
-        >
-          {isPlaying ? 'Dừng' : 'Phát'}
-        </button>
+        <TransportControls
+          state={player.state}
+          disabled={!canPlay}
+          onToggle={player.toggle}
+          onRestart={() => void player.restart()}
+        />
       </Toolbar>
       {error && (
         <div role="alert" className="border-b border-red-900 bg-red-950/60 px-4 py-1.5 text-xs text-red-300">

@@ -1,6 +1,7 @@
 import * as Tone from 'tone'
 import { appConfig } from '../config'
 import { midiToNoteName } from '../music/noteUtils'
+import type { NoteOutput } from './midiPlayer'
 
 export type SamplerStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -12,6 +13,10 @@ export interface SamplerState {
 type Listener = (state: SamplerState) => void
 
 const LOAD_TIMEOUT_MS = 30_000
+/** Thời gian nhả phím khi người dùng chơi trên bàn phím (giây). */
+const LIVE_RELEASE = 1
+/** Thời gian nhả phím khi phát MIDI và khi tạm dừng (giây), gần với giảm âm (damper) của đàn thật. */
+const PLAYBACK_RELEASE = 0.35
 
 /**
  * Bộ sample Salamander Grand Piano (Yamaha C5, CC-BY 3.0, Alexander Holm):
@@ -36,10 +41,16 @@ function clamp01(value: number): number {
 
 /**
  * Dịch vụ phát âm thanh Piano thật dựa trên Tone.Sampler.
- * Dùng chung một instance cho bàn phím và trình phát MIDI.
+ *
+ * Sample chỉ tải một lần; hai sampler dùng chung bộ đệm:
+ * - `live`: phím người dùng bấm trên bàn phím.
+ * - `playback`: nốt do trình phát MIDI lên lịch (có thể dừng tức thì khi tạm dừng),
+ *   tách riêng để note-off của bài nhạc không cắt phím người dùng đang giữ.
  */
 export class PianoSampler {
-  private sampler: Tone.Sampler | null = null
+  private buffers: Tone.ToneAudioBuffers | null = null
+  private live: Tone.Sampler | null = null
+  private playback: Tone.Sampler | null = null
   private volumeNode: Tone.Volume | null = null
   private loadPromise: Promise<void> | null = null
   private state: SamplerState = { status: 'idle', error: null }
@@ -69,13 +80,14 @@ export class PianoSampler {
   load(): Promise<void> {
     if (this.loadPromise) return this.loadPromise
     this.setState({ status: 'loading', error: null })
+    const urls = buildSalamanderUrls()
 
     this.loadPromise = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => fail(new Error('Hết thời gian chờ tải âm thanh piano')),
-        LOAD_TIMEOUT_MS,
-      )
+      let settled = false
+      const timer = setTimeout(() => fail(new Error('Hết thời gian chờ tải âm thanh piano')), LOAD_TIMEOUT_MS)
       const fail = (err: unknown) => {
+        if (settled) return
+        settled = true
         clearTimeout(timer)
         this.disposeNodes()
         this.loadPromise = null
@@ -83,19 +95,26 @@ export class PianoSampler {
         this.setState({ status: 'error', error: `Không tải được âm thanh piano: ${message}` })
         reject(err instanceof Error ? err : new Error(message))
       }
+      const onLoaded = () => {
+        if (settled) return
+        try {
+          const buffers = this.buffers!
+          const samples = Object.fromEntries(Object.keys(urls).map((note) => [note, buffers.get(note)]))
+          this.volumeNode = new Tone.Volume(Tone.gainToDb(this.volume)).toDestination()
+          this.live = new Tone.Sampler({ urls: samples, release: LIVE_RELEASE }).connect(this.volumeNode)
+          this.playback = new Tone.Sampler({ urls: samples, release: PLAYBACK_RELEASE }).connect(this.volumeNode)
+          this.applyVolume()
+        } catch (err) {
+          fail(err)
+          return
+        }
+        settled = true
+        clearTimeout(timer)
+        this.setState({ status: 'ready', error: null })
+        resolve()
+      }
       try {
-        this.volumeNode = new Tone.Volume(Tone.gainToDb(this.volume)).toDestination()
-        this.sampler = new Tone.Sampler({
-          urls: buildSalamanderUrls(),
-          baseUrl: this.baseUrl,
-          release: 1,
-          onload: () => {
-            clearTimeout(timer)
-            this.setState({ status: 'ready', error: null })
-            resolve()
-          },
-          onerror: fail,
-        }).connect(this.volumeNode)
+        this.buffers = new Tone.ToneAudioBuffers({ urls, baseUrl: this.baseUrl, onload: onLoaded, onerror: fail })
       } catch (err) {
         fail(err)
       }
@@ -104,7 +123,7 @@ export class PianoSampler {
   }
 
   isReady(): boolean {
-    return this.state.status === 'ready' && this.sampler !== null
+    return this.state.status === 'ready' && this.live !== null && this.playback !== null
   }
 
   /** AudioContext chỉ được bật sau thao tác của người dùng. */
@@ -117,33 +136,39 @@ export class PianoSampler {
     return Tone.now()
   }
 
+  // ---- Bàn phím (người dùng) ----
+
   noteOn(midi: number, velocity = 0.8, time?: number): void {
     if (!this.isReady()) return
-    this.sampler!.triggerAttack(midiToNoteName(midi), time, clamp01(velocity))
+    this.live!.triggerAttack(midiToNoteName(midi), time, clamp01(velocity))
   }
 
   noteOff(midi: number, time?: number): void {
     if (!this.isReady()) return
-    this.sampler!.triggerRelease(midiToNoteName(midi), time)
+    this.live!.triggerRelease(midiToNoteName(midi), time)
   }
 
-  /** Phát một nốt với thời lượng xác định (dùng cho phát MIDI). */
-  playNote(midi: number, duration: number, time?: number, velocity = 0.8): void {
-    if (!this.isReady() || duration <= 0) return
-    this.sampler!.triggerAttackRelease(midiToNoteName(midi), duration, time, clamp01(velocity))
+  // ---- Phát MIDI ----
+
+  /** Đầu ra cho MidiPlayer. */
+  readonly playbackOutput: NoteOutput = {
+    now: () => this.now(),
+    noteOn: (midi, time, velocity) => {
+      if (this.isReady()) this.playback!.triggerAttack(midiToNoteName(midi), time, clamp01(velocity))
+    },
+    noteOff: (midi, time) => {
+      if (this.isReady()) this.playback!.triggerRelease(midiToNoteName(midi), time)
+    },
+    stopAll: () => {
+      // Dừng cả các nốt đã lên lịch nhưng chưa vang.
+      this.playback?.releaseAll(this.now())
+    },
   }
 
-  releaseAll(): void {
-    this.sampler?.releaseAll()
-  }
-
-  /** Âm lượng 0..1. */
+  /** Âm lượng 0..1 (áp dụng cho cả bàn phím và phát MIDI). */
   setVolume(value: number): void {
     this.volume = clamp01(value)
-    if (this.volumeNode) {
-      this.volumeNode.mute = this.volume === 0
-      this.volumeNode.volume.value = this.volume === 0 ? -Infinity : Tone.gainToDb(this.volume)
-    }
+    this.applyVolume()
   }
 
   getVolume(): number {
@@ -155,11 +180,21 @@ export class PianoSampler {
     return this.volumeNode
   }
 
+  private applyVolume() {
+    if (!this.volumeNode) return
+    this.volumeNode.mute = this.volume === 0
+    if (this.volume > 0) this.volumeNode.volume.value = Tone.gainToDb(this.volume)
+  }
+
   private disposeNodes() {
-    this.sampler?.dispose()
+    this.live?.dispose()
+    this.playback?.dispose()
     this.volumeNode?.dispose()
-    this.sampler = null
+    this.buffers?.dispose()
+    this.live = null
+    this.playback = null
     this.volumeNode = null
+    this.buffers = null
   }
 }
 

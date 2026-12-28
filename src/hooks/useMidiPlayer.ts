@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { midiPlayer } from '../services/audio/player'
-import { pianoSampler } from '../services/audio/pianoSampler'
 import type { PlaybackState } from '../services/audio/midiPlayer'
+import { pianoSampler } from '../services/audio/pianoSampler'
+import { midiPlayer } from '../services/audio/player'
 import type { Song } from '../types'
 
 /** Kết nối trình phát MIDI với React. */
@@ -23,7 +23,11 @@ export function useMidiPlayer(song: Song | null) {
     midiPlayer.load(song?.notes ?? [], song?.duration ?? 0)
   }, [song])
 
-  const play = useCallback(async (from?: number) => {
+  // Dừng phát khi rời trang.
+  useEffect(() => () => midiPlayer.stop(), [])
+
+  /** Bật AudioContext (cần thao tác người dùng) rồi thực hiện hành động phát. */
+  const withAudio = useCallback(async (action: () => void) => {
     try {
       await pianoSampler.ensureAudioStarted()
       if (!pianoSampler.isReady()) {
@@ -31,14 +35,38 @@ export function useMidiPlayer(song: Song | null) {
         return
       }
       setError(null)
-      midiPlayer.play(from)
+      action()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể bật âm thanh')
     }
   }, [])
 
+  const play = useCallback(() => withAudio(() => midiPlayer.play()), [withAudio])
+  const resume = useCallback(() => withAudio(() => midiPlayer.resume()), [withAudio])
+  const restart = useCallback(() => withAudio(() => midiPlayer.restart()), [withAudio])
+  const pause = useCallback(() => midiPlayer.pause(), [])
   const stop = useCallback(() => midiPlayer.stop(), [])
   const seek = useCallback((time: number) => midiPlayer.seek(time), [])
 
-  return { state, currentTime, duration: song?.duration ?? 0, error, play, stop, seek }
+  /** Phát / tạm dừng / tiếp tục tuỳ trạng thái hiện tại. */
+  const toggle = useCallback(() => {
+    const s = midiPlayer.getState()
+    if (s === 'playing') pause()
+    else if (s === 'paused') void resume()
+    else void play()
+  }, [pause, play, resume])
+
+  return {
+    state,
+    currentTime,
+    duration: song?.duration ?? 0,
+    error,
+    play,
+    pause,
+    resume,
+    restart,
+    stop,
+    toggle,
+    seek,
+  }
 }

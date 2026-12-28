@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import App from './App'
@@ -6,7 +6,7 @@ import App from './App'
 const sampler = vi.hoisted(() => ({
   noteOn: vi.fn(),
   noteOff: vi.fn(),
-  playNote: vi.fn(),
+  playbackOn: vi.fn(),
   state: { status: 'ready', error: null },
 }))
 
@@ -20,8 +20,14 @@ vi.mock('./services/audio/pianoSampler', () => ({
     now: () => performance.now() / 1000,
     noteOn: sampler.noteOn,
     noteOff: sampler.noteOff,
-    playNote: sampler.playNote,
-    releaseAll: vi.fn(),
+    getVolume: () => 0.8,
+    setVolume: vi.fn(),
+    playbackOutput: {
+      now: () => performance.now() / 1000,
+      noteOn: sampler.playbackOn,
+      noteOff: vi.fn(),
+      stopAll: vi.fn(),
+    },
   },
 }))
 
@@ -42,7 +48,7 @@ describe('App', () => {
     expect(screen.getByRole('region', { name: 'Thông tin nốt cần đánh' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Bàn phím Piano' })).toBeInTheDocument()
     expect(screen.getByRole('slider', { name: 'Tiến độ bài nhạc' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Âm thanh sẵn sàng')
+    expect(screen.getByText('Âm thanh sẵn sàng')).toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Piano Roll: 122 nốt' })).toBeInTheDocument()
     expect(screen.getByRole('banner')).toHaveTextContent('Ode to Joy · 100 BPM · 4/4')
     // Ở thời điểm 0: tay phải E4, tay trái hợp âm C
@@ -56,7 +62,7 @@ describe('App', () => {
   it('click phím phát âm thanh qua pianoSampler', async () => {
     render(<App />)
     fireEvent.pointerDown(screen.getByRole('button', { name: 'C4' }), { button: 0, pointerId: 1 })
-    await vi.waitFor(() => expect(sampler.noteOn).toHaveBeenCalledWith(60, undefined))
+    await waitFor(() => expect(sampler.noteOn).toHaveBeenCalledWith(60, undefined))
     fireEvent.pointerUp(window, { pointerId: 1 })
     expect(sampler.noteOff).toHaveBeenCalledWith(60)
   })
@@ -81,13 +87,33 @@ describe('App', () => {
     expect(screen.getByRole('img', { name: 'Piano Roll: 122 nốt' })).toBeInTheDocument()
   })
 
-  it('nút Phát gửi nốt MIDI tới sampler', async () => {
+  it('Play / Pause / Resume / Restart', async () => {
     render(<App />)
     await screen.findByRole('img', { name: /Piano Roll/ })
     fireEvent.click(screen.getByRole('button', { name: 'Phát' }))
-    await vi.waitFor(() => expect(sampler.playNote).toHaveBeenCalled())
-    expect(sampler.playNote.mock.calls[0][0]).toBe(48)
-    fireEvent.click(await screen.findByRole('button', { name: 'Dừng' }))
-    expect(screen.getByRole('button', { name: 'Phát' })).toBeInTheDocument()
+    await waitFor(() => expect(sampler.playbackOn).toHaveBeenCalled())
+    expect(sampler.playbackOn.mock.calls[0][0]).toBe(48)
+    expect(screen.getByTestId('playback-state')).toHaveTextContent('Đang phát')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }))
+    expect(screen.getByTestId('playback-state')).toHaveTextContent('Đã tạm dừng')
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    await screen.findByRole('button', { name: 'Tạm dừng' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phát lại từ đầu' }))
+    await waitFor(() => expect(screen.getByRole('slider', { name: 'Tiến độ bài nhạc' })).toHaveAttribute('aria-valuenow', '0'))
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }))
+  })
+
+  it('phím Space phát / tạm dừng', async () => {
+    const addListener = vi.spyOn(window, 'addEventListener')
+    render(<App />)
+    await screen.findByRole('img', { name: /Piano Roll/ })
+    // Listener được gắn trong effect, có thể chạy sau khi Piano Roll đã hiện.
+    await waitFor(() => expect(addListener).toHaveBeenCalledWith('keydown', expect.any(Function)))
+    fireEvent.keyDown(document.body, { code: 'Space' })
+    await screen.findByRole('button', { name: 'Tạm dừng' })
+    fireEvent.keyDown(document.body, { code: 'Space' })
+    expect(screen.getByRole('button', { name: 'Tiếp tục' })).toBeInTheDocument()
   })
 })
