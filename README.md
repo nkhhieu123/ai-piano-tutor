@@ -72,3 +72,23 @@ Khi hết bài, trình phát dừng ở cuối và nút chính chuyển thành *
   không phát ra loa. Khử vọng/khử ồn/tự chỉnh mức của trình duyệt được tắt để giữ tín hiệu gốc.
 - Nếu từ chối quyền: ứng dụng hiển thị hướng dẫn mở lại quyền và nút **Thử lại**.
 - Microphone chỉ hoạt động trên `https://` hoặc `localhost`.
+
+## Phân tích âm thanh
+
+Khi microphone bật, `src/services/analysis/` xử lý liên tục luồng mẫu thô (AudioWorklet, khung 4096 mẫu,
+bước 512 mẫu) và hiển thị kết quả dưới khu vực thông tin nốt:
+
+| Bước | Cách làm |
+| --- | --- |
+| Lọc nhiễu nền | Lọc thông cao 25 Hz, cổng nhiễu tự thích nghi theo mức nền |
+| Bắt đầu nốt | Spectral flux với ngưỡng thích nghi |
+| Kết thúc nốt | Âm tắt về mức nền / giảm 35 dB so với đỉnh, hoặc có nốt mới |
+| Tần số | Tự tương quan chuẩn hoá (NSDF) cho nốt đơn, kèm các đỉnh phổ |
+| Nguồn âm | Độ tập trung và độ ổn định của các đỉnh phổ sau khoảng 0,2 giây |
+
+Giới hạn hiện tại:
+
+- Hợp âm chỉ có các đỉnh phổ, chưa tách thành từng nốt.
+- Nốt nhỏ dần chìm vào nhiễu sẽ được tính là kết thúc sớm hơn lúc nhả phím.
+- Phím cao nhất (C8) chưa đọc được tần số ổn định và có thể bị nhận là "Không phải piano".
+- Âm rất ngắn được ghi "Chưa rõ"; nhạc cụ khác hoặc tiếng bíp có cao độ cố định có thể bị nhận là piano.

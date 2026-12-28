@@ -3,10 +3,13 @@ import type { LiveAnalysis } from '../hooks/useAudioAnalysis'
 import AnalysisPanel from './AnalysisPanel'
 
 const analysis: LiveAnalysis = {
-  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null, offset: null, pitch: null, peaks: [] },
+  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null, offset: null, pitch: null, peaks: [], verdict: null },
   onsetCount: 0,
   lastOnset: null,
   lastOffset: null,
+  pianoCount: 0,
+  otherCount: 0,
+  lastVerdict: null,
 }
 
 describe('AnalysisPanel', () => {
@@ -36,6 +39,16 @@ describe('AnalysisPanel', () => {
     )
     expect(screen.getByTestId('analysis-pitch')).toHaveTextContent('Tần số 261.6 Hz')
     expect(screen.getByTestId('analysis-peaks')).toHaveTextContent('Đỉnh phổ 523 · 261 · 1312 · 1049 Hz')
+  })
+
+  it('hiển thị nguồn âm', () => {
+    const { rerender } = render(<AnalysisPanel analysis={analysis} />)
+    expect(screen.getByTestId('analysis-source')).toHaveTextContent('Nguồn âm — (piano 0 · khác 0)')
+    const verdict = { startTime: 1, tonality: 0.99, stability: 0.95 }
+    rerender(<AnalysisPanel analysis={{ ...analysis, pianoCount: 1, lastVerdict: { ...verdict, source: 'piano' } }} />)
+    expect(screen.getByTestId('analysis-source')).toHaveTextContent('Nguồn âm Đàn piano (piano 1 · khác 0)')
+    rerender(<AnalysisPanel analysis={{ ...analysis, otherCount: 2, lastVerdict: { ...verdict, source: 'other' } }} />)
+    expect(screen.getByTestId('analysis-source')).toHaveTextContent('Nguồn âm Không phải piano (piano 0 · khác 2)')
   })
 
   it('hiển thị lần đánh nốt gần nhất', () => {

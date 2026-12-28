@@ -3,6 +3,7 @@ import { HighPassFilter, NoiseGate, rmsOf, toDb } from './noiseFilter'
 import { NoteSegmenter, type NoteOff } from './noteSegmenter'
 import { OnsetDetector, type Onset } from './onsetDetector'
 import { estimatePitch, findSpectralPeaks, PitchDetector, type Pitch, type SpectralPeak } from './pitchDetector'
+import { SourceClassifier, tonalityOf, type SourceVerdict } from './sourceClassifier'
 import { SpectrumAnalyzer } from './spectrum'
 
 export const FRAME_SIZE = 4096
@@ -27,9 +28,11 @@ export interface AnalysisFrame {
   pitch: Pitch | null
   /** Các tần số mạnh nhất, giảm dần; rỗng khi im lặng */
   peaks: SpectralPeak[]
+  /** Kết luận piano / âm khác, có sau khi âm bắt đầu khoảng 0,2 giây */
+  verdict: SourceVerdict | null
 }
 
-/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt → tần số. */
+/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt → tần số → nguồn âm. */
 export class AudioAnalyzer {
   private readonly highPass: HighPassFilter
   private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
@@ -38,6 +41,7 @@ export class AudioAnalyzer {
   private readonly longSpectrum = new SpectrumAnalyzer(FRAME_SIZE)
   private readonly pitches: PitchDetector
   private readonly onsets: OnsetDetector
+  private readonly classifier = new SourceClassifier()
   private readonly segmenter = new NoteSegmenter()
   readonly sampleRate: number
 
@@ -61,8 +65,11 @@ export class AudioAnalyzer {
     const onset = this.onsets.update(spectrum, center, open)
     const offset = this.segmenter.update(center, levelDb, open, onset)
     // Không tốn công phân tích tần số khi chỉ có nhiễu nền.
-    const peaks = open ? findSpectralPeaks(this.longSpectrum.magnitudes(frame), this.sampleRate, { maxPeaks: MAX_PEAKS }) : []
+    const longSpectrum = open ? this.longSpectrum.magnitudes(frame) : null
+    const peaks = longSpectrum ? findSpectralPeaks(longSpectrum, this.sampleRate, { maxPeaks: MAX_PEAKS }) : []
     const pitch = estimatePitch(this.pitches, frame, peaks)
-    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset, pitch, peaks }
+    const tonality = () => (longSpectrum ? tonalityOf(longSpectrum, peaks, this.sampleRate) : 0)
+    const verdict = this.classifier.update(time, peaks, tonality, onset, offset)
+    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset, pitch, peaks, verdict }
   }
 }
