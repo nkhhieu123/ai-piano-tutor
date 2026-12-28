@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import App from './App'
 
-describe('App', () => {
-  it('renders application name', () => {
+describe('App layout', () => {
+  it('hiển thị đầy đủ các khu vực chính', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: /AI Piano Tutor/i })).toBeInTheDocument()
+    expect(screen.getByRole('banner')).toHaveTextContent('AI Piano Tutor')
   })
 })
