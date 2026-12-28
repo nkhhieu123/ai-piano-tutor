@@ -13,6 +13,12 @@ const THRESHOLD_RATIO = 1.8
 const THRESHOLD_OFFSET = 0.12
 /** Hai lần đánh gần nhất cách nhau ít nhất (giây) */
 const MIN_INTERVAL = 0.07
+/**
+ * Nốt trầm có thể tăng năng lượng thêm một nhịp nhỏ ngay sau khi đánh. Trong khoảng
+ * này (giây), lần đánh mới phải mạnh ít nhất bằng tỉ lệ dưới đây so với lần trước.
+ */
+const RETRIGGER_WINDOW = 0.15
+const RETRIGGER_RATIO = 0.5
 
 /**
  * Phát hiện thời điểm bắt đầu nốt bằng "spectral flux": tổng phần năng lượng
@@ -26,6 +32,7 @@ export class OnsetDetector {
   private candidate: { time: number; flux: number; threshold: number; signal: boolean } | null = null
   private beforeCandidate = 0
   private lastOnset = -Infinity
+  private lastFlux = 0
   private readonly lowBin: number
   private readonly highBin: number
 
@@ -63,9 +70,11 @@ export class OnsetDetector {
       c.flux > c.threshold &&
       c.flux >= this.beforeCandidate &&
       c.flux > flux &&
-      c.time - this.lastOnset >= MIN_INTERVAL
+      c.time - this.lastOnset >= MIN_INTERVAL &&
+      (c.time - this.lastOnset >= RETRIGGER_WINDOW || c.flux >= this.lastFlux * RETRIGGER_RATIO)
     ) {
       this.lastOnset = c.time
+      this.lastFlux = c.flux
       onset = { time: c.time, strength: c.flux / c.threshold }
     }
     this.beforeCandidate = c?.flux ?? 0
