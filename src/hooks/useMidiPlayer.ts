@@ -9,6 +9,7 @@ export function useMidiPlayer(song: Song | null) {
   const [state, setState] = useState<PlaybackState>(midiPlayer.getState())
   const [currentTime, setCurrentTime] = useState(midiPlayer.getCurrentTime())
   const [rate, setRateState] = useState(midiPlayer.getRate())
+  const [volume, setVolumeState] = useState(pianoSampler.getVolume())
   const [error, setError] = useState<string | null>(null)
 
   useEffect(
@@ -50,6 +51,10 @@ export function useMidiPlayer(song: Song | null) {
   const stop = useCallback(() => midiPlayer.stop(), [])
   const seek = useCallback((time: number) => midiPlayer.seek(time), [])
   const setRate = useCallback((value: number) => midiPlayer.setRate(value), [])
+  const setVolume = useCallback((value: number) => {
+    pianoSampler.setVolume(value)
+    setVolumeState(pianoSampler.getVolume())
+  }, [])
 
   /** Phát / tạm dừng / tiếp tục tuỳ trạng thái hiện tại. */
   const toggle = useCallback(() => {
@@ -64,6 +69,7 @@ export function useMidiPlayer(song: Song | null) {
     currentTime,
     duration: song?.duration ?? 0,
     rate,
+    volume,
     error,
     play,
     pause,
@@ -73,5 +79,6 @@ export function useMidiPlayer(song: Song | null) {
     toggle,
     seek,
     setRate,
+    setVolume,
   }
 }

@@ -7,8 +7,8 @@ interface KeyRangeSelectorProps {
 
 export default function KeyRangeSelector({ value, onChange }: KeyRangeSelectorProps) {
   return (
-    <label className="flex items-center gap-2 text-xs text-slate-400">
-      Bàn phím
+    <label className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-400">
+      <span className="hidden xl:inline">Bàn phím</span>
       <select
         aria-label="Số quãng tám hiển thị"
         value={value}

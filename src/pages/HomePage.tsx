@@ -91,9 +91,11 @@ export default function HomePage() {
           state={player.state}
           disabled={!canPlay}
           rate={player.rate}
+          volume={player.volume}
           onToggle={player.toggle}
           onRestart={() => void player.restart()}
           onRateChange={player.setRate}
+          onVolumeChange={player.setVolume}
         />
       </Toolbar>
       {error && (

@@ -5,9 +5,11 @@ interface TransportControlsProps {
   state: PlaybackState
   disabled: boolean
   rate: number
+  volume: number
   onToggle: () => void
   onRestart: () => void
   onRateChange: (rate: number) => void
+  onVolumeChange: (volume: number) => void
 }
 
 const MAIN_LABEL: Record<PlaybackState, string> = {
@@ -32,9 +34,11 @@ export default function TransportControls({
   state,
   disabled,
   rate,
+  volume,
   onToggle,
   onRestart,
   onRateChange,
+  onVolumeChange,
 }: TransportControlsProps) {
   const iconBtn =
     'flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40'
@@ -79,6 +83,21 @@ export default function TransportControls({
           className="w-20 accent-sky-400"
         />
         <span className="w-10 tabular-nums text-slate-200">{Math.round(rate * 100)}%</span>
+      </label>
+
+      <label className="flex items-center gap-2 text-xs text-slate-400">
+        Âm lượng
+        <input
+          type="range"
+          aria-label="Âm lượng"
+          min={0}
+          max={1}
+          step={0.01}
+          value={volume}
+          onChange={(e) => onVolumeChange(Number(e.target.value))}
+          className="w-20 accent-sky-400"
+        />
+        <span className="w-10 tabular-nums text-slate-200">{Math.round(volume * 100)}%</span>
       </label>
 
       <span aria-live="polite" data-testid="playback-state" className="hidden w-24 text-xs text-slate-400 2xl:inline">

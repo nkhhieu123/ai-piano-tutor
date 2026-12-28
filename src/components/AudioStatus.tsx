@@ -26,9 +26,9 @@ export default function AudioStatus({ status, error, onRetry }: AudioStatusProps
   const label = status === 'ready' ? 'Âm thanh sẵn sàng' : 'Đang tải âm thanh piano…'
   const dot = status === 'ready' ? 'bg-note-right' : 'animate-pulse bg-amber-400'
   return (
-    <span role="status" className="flex items-center gap-1.5 text-xs text-slate-400">
+    <span role="status" title={label} className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-400">
       <span className={`h-2 w-2 rounded-full ${dot}`} />
-      {label}
+      <span className="hidden xl:inline">{label}</span>
     </span>
   )
 }

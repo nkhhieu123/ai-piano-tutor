@@ -12,7 +12,7 @@ export default function SongControls({ loading, onOpenFile, onLoadSample }: Song
   const btn =
     'rounded-md border border-surface-600 bg-surface-800 px-2.5 py-1 text-xs text-slate-200 hover:border-accent disabled:opacity-50'
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 whitespace-nowrap">
       <input
         ref={inputRef}
         type="file"
