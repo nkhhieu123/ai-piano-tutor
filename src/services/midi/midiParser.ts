@@ -1,7 +1,7 @@
 import { Midi } from '@tonejs/midi'
 import type { NoteEvent, Song, TrackInfo } from '../../types'
 import { sortNotes } from '../music/noteQueries'
-import { midiToNoteName } from '../music/noteUtils'
+import { midiToNoteName, octaveOf, pitchClassOf } from '../music/noteUtils'
 
 export class MidiParseError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
@@ -59,8 +59,12 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, fallbackTitle = 'Khôn
         id: `${t.index}-${j}`,
         midi: n.midi,
         name: midiToNoteName(n.midi),
+        pitch: pitchClassOf(n.midi),
+        octave: octaveOf(n.midi),
         startTime: n.time,
         duration: n.duration,
+        velocity: n.velocity,
+        track: t.index,
         hand: 'unknown',
       })
     })

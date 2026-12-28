@@ -16,8 +16,14 @@ export interface NoteEvent {
   midi: number
   /** Tên nốt đầy đủ, ví dụ "C#4" */
   name: string
+  pitch: PitchClass
+  octave: number
   startTime: number
   duration: number
+  /** Cường độ 0..1 */
+  velocity: number
+  /** Chỉ số track trong file MIDI */
+  track: number
   hand: Hand
 }
 

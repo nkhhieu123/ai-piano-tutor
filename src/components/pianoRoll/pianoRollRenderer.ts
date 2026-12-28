@@ -139,8 +139,10 @@ export function drawPianoRoll(ctx: CanvasRenderingContext2D, opts: DrawOptions):
     const active = note.startTime <= vp.currentTime && vp.currentTime < note.startTime + note.duration
     const colors = NOTE_COLORS[note.hand]
     ctx.fillStyle = active ? colors.active : colors.fill
+    ctx.globalAlpha = 0.55 + 0.45 * Math.min(Math.max(note.velocity, 0), 1)
     roundRect(ctx, rect, 4)
     ctx.fill()
+    ctx.globalAlpha = 1
     ctx.strokeStyle = colors.border
     ctx.lineWidth = 1
     ctx.stroke()
