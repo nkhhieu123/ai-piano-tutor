@@ -58,4 +58,16 @@ describe('PianoKeyboard', () => {
     expect(onKeyDown).toHaveBeenCalledWith(69)
     expect(onKeyUp).toHaveBeenCalledWith(69)
   })
+
+  it('tô sáng phím đang được yêu cầu theo tay', () => {
+    const requested = new Map([
+      [64, 'right' as const],
+      [48, 'left' as const],
+    ])
+    render(<PianoKeyboard range={FULL} requestedKeys={requested} />)
+    expect(screen.getByRole('button', { name: 'E4' })).toHaveAttribute('data-requested', 'right')
+    expect(screen.getByRole('button', { name: 'E4' })).toHaveClass('bg-note-right')
+    expect(screen.getByRole('button', { name: 'C3' })).toHaveClass('bg-note-left')
+    expect(screen.getByRole('button', { name: 'D4' })).not.toHaveAttribute('data-requested')
+  })
 })

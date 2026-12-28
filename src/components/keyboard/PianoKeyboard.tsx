@@ -1,26 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { computeKeyboardLayout, type KeyGeometry } from '../../services/music/keyboardLayout'
 import { midiToNoteName, octaveOf, pitchClassOf } from '../../services/music/noteUtils'
-import type { KeyRange } from '../../types'
+import type { Hand, KeyRange } from '../../types'
 
 export interface PianoKeyboardProps {
   range: KeyRange
+  /** Phím đang được yêu cầu đánh (tô sáng theo tay). */
+  requestedKeys?: ReadonlyMap<number, Hand>
   onKeyDown?: (midi: number) => void
   onKeyUp?: (midi: number) => void
   showLabels?: boolean
 }
 
-function keyClass(key: KeyGeometry, pressed: boolean): string {
+const REQUESTED_WHITE: Record<Hand, string> = {
+  right: 'bg-note-right',
+  left: 'bg-note-left',
+  unknown: 'bg-sky-400',
+}
+const REQUESTED_BLACK: Record<Hand, string> = {
+  right: 'bg-green-600',
+  left: 'bg-amber-600',
+  unknown: 'bg-sky-600',
+}
+
+function keyClass(key: KeyGeometry, pressed: boolean, requested: Hand | undefined): string {
   if (key.isBlack) {
-    const color = pressed ? 'bg-accent' : 'bg-gradient-to-b from-zinc-800 to-black'
+    const color = pressed ? 'bg-accent' : requested ? REQUESTED_BLACK[requested] : 'bg-gradient-to-b from-zinc-800 to-black'
     return `${color} z-10 h-[62%] rounded-b-md border border-black shadow-[0_2px_3px_rgba(0,0,0,0.6)]`
   }
-  const color = pressed ? 'bg-accent/80' : 'bg-gradient-to-b from-white to-zinc-200'
+  const color = pressed ? 'bg-accent/80' : requested ? REQUESTED_WHITE[requested] : 'bg-gradient-to-b from-white to-zinc-200'
   return `${color} h-full rounded-b-md border border-zinc-500`
 }
 
 export default function PianoKeyboard({
   range,
+  requestedKeys,
   onKeyDown,
   onKeyUp,
   showLabels = true,
@@ -99,6 +113,7 @@ export default function PianoKeyboard({
     >
       {layout.keys.map((key) => {
         const name = midiToNoteName(key.midi)
+        const requested = requestedKeys?.get(key.midi)
         const isPressed = pressed.has(key.midi)
         const pitch = pitchClassOf(key.midi)
         const isC = pitch === 'C'
@@ -109,11 +124,12 @@ export default function PianoKeyboard({
             aria-label={name}
             aria-pressed={isPressed}
             data-midi={key.midi}
+            data-requested={requested ?? undefined}
             onPointerDown={handlePointerDown(key.midi)}
             onPointerEnter={handlePointerEnter(key.midi)}
             onKeyDown={handleKey(key.midi, true)}
             onKeyUp={handleKey(key.midi, false)}
-            className={`absolute top-0 flex items-end justify-center pb-1.5 outline-none focus-visible:ring-2 focus-visible:ring-accent ${keyClass(key, isPressed)}`}
+            className={`absolute top-0 flex items-end justify-center pb-1.5 outline-none focus-visible:ring-2 focus-visible:ring-accent ${keyClass(key, isPressed, requested)}`}
             style={{ left: `${key.x * 100}%`, width: `${key.width * 100}%` }}
           >
             {showLabels && !key.isBlack && (
