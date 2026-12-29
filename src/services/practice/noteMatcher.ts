@@ -47,6 +47,16 @@ const CHORD_TOLERANCE = 0.02
 const CHORD_MAX_HARMONIC = 10
 /** Phần âm lượng tối thiểu phải thuộc về các nốt của hợp âm */
 const CHORD_MIN_EXPLAINED = 0.8
+/** Một âm ngoài hợp âm mạnh hơn tỉ lệ này so với âm mạnh nhất nghĩa là có phím bấm sai */
+const CHORD_STRAY_RATIO = 0.2
+/** Dưới tần số này âm cơ bản quá yếu, xác nhận bằng các âm bội 2–5 */
+const WEAK_FUNDAMENTAL_HZ = 100
+
+function hasNote(peaks: SpectralPeak[], hz: number): boolean {
+  if (findPeakNear(peaks, hz, CHORD_TOLERANCE)) return true
+  if (hz >= WEAK_FUNDAMENTAL_HZ) return false
+  return [2, 3, 4, 5].filter((n) => findPeakNear(peaks, n * hz, CHORD_TOLERANCE)).length >= 3
+}
 
 /**
  * Kiểm tra hợp âm dựa trên các nốt đã biết trước: mỗi nốt phải có âm cơ bản trong phổ
@@ -54,19 +64,25 @@ const CHORD_MIN_EXPLAINED = 0.8
  */
 function matchChord(peaks: SpectralPeak[], fresh: SpectralPeak[], targets: number[]): MatchResult {
   const frequencies = targets.map(midiToHz)
-  const heard = targets.filter((_, i) => findPeakNear(peaks, frequencies[i], CHORD_TOLERANCE))
+  const heard = targets.filter((_, i) => hasNote(peaks, frequencies[i]))
   let total = 0
   let explained = 0
+  let strongest = 0
+  let strongestStray = 0
   for (const { hz, amplitude } of fresh) {
     total += amplitude
+    strongest = Math.max(strongest, amplitude)
     const belongs = frequencies.some((f) => {
       const n = Math.round(hz / f)
       return n >= 1 && n <= CHORD_MAX_HARMONIC && Math.abs(hz / (n * f) - 1) <= CHORD_TOLERANCE
     })
     if (belongs) explained += amplitude
+    else strongestStray = Math.max(strongestStray, amplitude)
   }
   if (total === 0) return { verdict: 'ignored', reason: 'no-pitch', heard: [] }
-  if (explained / total < CHORD_MIN_EXPLAINED) return { verdict: 'wrong', reason: 'wrong-note', heard }
+  if (explained / total < CHORD_MIN_EXPLAINED || strongestStray > strongest * CHORD_STRAY_RATIO) {
+    return { verdict: 'wrong', reason: 'wrong-note', heard }
+  }
   if (heard.length < targets.length) return { verdict: 'partial', reason: 'missing-notes', heard }
   return { verdict: 'correct', reason: 'match', heard }
 }
