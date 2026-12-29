@@ -83,7 +83,7 @@ bước 512 mẫu) và hiển thị kết quả dưới khu vực thông tin n�
 | Lọc nhiễu nền | Lọc thông cao 25 Hz, cổng nhiễu tự thích nghi theo mức nền |
 | Bắt đầu nốt | Spectral flux với ngưỡng thích nghi |
 | Kết thúc nốt | Âm tắt về mức nền / giảm 35 dB so với đỉnh, hoặc có nốt mới |
-| Tần số | Tự tương quan chuẩn hoá (NSDF) cho nốt đơn, kèm các đỉnh phổ |
+| Tần số | Thuật toán YIN cho nốt đơn, kèm các đỉnh phổ |
 | Nguồn âm | Độ tập trung và độ ổn định của các đỉnh phổ sau khoảng 0,2 giây |
 
 Giới hạn hiện tại:
