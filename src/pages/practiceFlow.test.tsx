@@ -133,11 +133,17 @@ describe('luyện tập bằng đàn MIDI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
 
     press(62)
+    const flashOf = (name: string) =>
+      screen.getByRole('button', { name }).querySelector('[data-flash]')?.getAttribute('data-flash')
     expect(screen.getByRole('button', { name: 'D4' })).toHaveAttribute('aria-pressed', 'true')
+    expect([flashOf('D4'), flashOf('C4')]).toEqual(['wrong', undefined])
     expect([progress(), requestedNote()]).toEqual(['Đã xong 0/3', 'C4'])
     release(62)
     expect(screen.getByRole('button', { name: 'D4' })).toHaveAttribute('aria-pressed', 'false')
-    for (const midi of [60, 62, 64]) {
+    press(60)
+    expect([flashOf('D4'), flashOf('C4')]).toEqual([undefined, 'correct'])
+    release(60)
+    for (const midi of [62, 64]) {
       press(midi)
       release(midi)
     }

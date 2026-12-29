@@ -3,6 +3,7 @@ import AnalysisPanel from '../components/AnalysisPanel'
 import AudioStatus from '../components/AudioStatus'
 import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
 import MicrophoneControl from '../components/MicrophoneControl'
+import { flashFor } from '../components/keyboard/keyFlash'
 import PianoKeyboard from '../components/keyboard/PianoKeyboard'
 import EmptyState from '../components/layout/EmptyState'
 import Panel from '../components/layout/Panel'
@@ -82,6 +83,8 @@ export default function HomePage() {
 
   const playbackGuide = useNoteGuide(notes, player.currentTime)
   const guide = practice.active ? practice.guide : playbackGuide
+  const { feedback } = practice.snapshot
+  const flash = useMemo(() => (practice.active ? flashFor(feedback) : null), [practice.active, feedback])
   const currentTime = practice.active ? practice.time : player.currentTime
   /** Bật thiết bị đang chọn và tắt thiết bị kia để hai nguồn không lẫn nhau. */
   const activateSource = (source: InputSource) => {
@@ -221,6 +224,7 @@ export default function HomePage() {
           range={range}
           requestedKeys={guide.requestedKeys}
           activeKeys={midi.pressedKeys}
+          flash={flash}
           onKeyDown={audio.noteOn}
           onKeyUp={audio.noteOff}
         />

@@ -11,6 +11,20 @@
   --color-note-left: #f59e0b;
 }
 
+/* Loé sáng phím khi đánh đúng / sai */
+@keyframes key-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.key-flash {
+  animation: key-flash 700ms ease-out forwards;
+}
+
 html,
 body,
 #root {

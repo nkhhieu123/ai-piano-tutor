@@ -3,12 +3,21 @@ import { computeKeyboardLayout, type KeyGeometry } from '../../services/music/ke
 import { midiToNoteName, octaveOf, pitchClassOf } from '../../services/music/noteUtils'
 import type { Hand, KeyRange } from '../../types'
 
+/** Loé sáng các phím để phản hồi một lần đánh. */
+export interface KeyFlash {
+  /** Đổi giá trị để chạy lại hiệu ứng */
+  id: number
+  kind: 'correct' | 'wrong'
+  midis: readonly number[]
+}
+
 export interface PianoKeyboardProps {
   range: KeyRange
   /** Phím đang được yêu cầu đánh (tô sáng theo tay). */
   requestedKeys?: ReadonlyMap<number, Hand>
   /** Phím đang được nhấn trên đàn thật (MIDI). */
   activeKeys?: ReadonlySet<number>
+  flash?: KeyFlash | null
   onKeyDown?: (midi: number) => void
   onKeyUp?: (midi: number) => void
   showLabels?: boolean
@@ -25,6 +34,11 @@ const REQUESTED_BLACK: Record<Hand, string> = {
   unknown: 'bg-sky-600',
 }
 
+const FLASH_CLASS: Record<KeyFlash['kind'], string> = {
+  correct: 'bg-green-400 shadow-[0_0_24px_6px_#4ade80]',
+  wrong: 'bg-red-500 shadow-[0_0_24px_6px_#ef4444]',
+}
+
 function keyClass(key: KeyGeometry, pressed: boolean, requested: Hand | undefined): string {
   if (key.isBlack) {
     const color = pressed ? 'bg-accent' : requested ? REQUESTED_BLACK[requested] : 'bg-gradient-to-b from-zinc-800 to-black'
@@ -38,6 +52,7 @@ function PianoKeyboard({
   range,
   requestedKeys,
   activeKeys,
+  flash,
   onKeyDown,
   onKeyUp,
   showLabels = true,
@@ -135,9 +150,16 @@ function PianoKeyboard({
             className={`absolute top-0 flex items-end justify-center pb-1.5 outline-none focus-visible:ring-2 focus-visible:ring-accent ${keyClass(key, isPressed, requested)}`}
             style={{ left: `${key.x * 100}%`, width: `${key.width * 100}%` }}
           >
+            {flash?.midis.includes(key.midi) && (
+              <span
+                key={flash.id}
+                data-flash={flash.kind}
+                className={`key-flash pointer-events-none absolute inset-0 rounded-b-md ${FLASH_CLASS[flash.kind]}`}
+              />
+            )}
             {showLabels && !key.isBlack && (
               <span
-                className={`pointer-events-none text-[10px] leading-none ${isC ? 'font-bold text-zinc-900' : 'text-zinc-500'}`}
+                className={`pointer-events-none relative text-[10px] leading-none ${isC ? 'font-bold text-zinc-900' : 'text-zinc-500'}`}
               >
                 {isC ? `C${octaveOf(key.midi)}` : pitch}
               </span>
