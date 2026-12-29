@@ -56,7 +56,7 @@ describe('AnalysisPanel', () => {
   it('hiển thị độ ổn định của nốt vừa nghe', () => {
     const { rerender } = render(<AnalysisPanel analysis={analysis} />)
     expect(screen.getByTestId('analysis-stability')).toHaveTextContent('Vừa nghe —')
-    const lastNote = { startTime: 1, midi: 60, cents: 2, stability: 0.9, source: 'piano' as const, levelDb: -20, riseDb: 30, peaks: [] }
+    const lastNote = { startTime: 1, midi: 60, cents: 2, stability: 0.9, source: 'piano' as const, levelDb: -20, riseDb: 30, peaks: [], freshPeaks: [] }
     rerender(<AnalysisPanel analysis={{ ...analysis, lastNote }} />)
     expect(screen.getByTestId('analysis-stability')).toHaveTextContent('Vừa nghe C4, ổn định 90%')
   })

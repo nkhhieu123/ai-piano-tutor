@@ -19,8 +19,10 @@ export interface NoteDetection {
   levelDb: number
   /** Mức tăng so với ngay trước khi đánh (dB) */
   riseDb: number
-  /** Các đỉnh phổ đang vang, giảm dần theo biên độ */
+  /** Mọi đỉnh phổ đang vang (phổ mịn), giảm dần theo biên độ */
   peaks: SpectralPeak[]
+  /** Riêng các đỉnh do lần đánh này tạo ra, không gồm tiếng ngân từ trước */
+  freshPeaks: SpectralPeak[]
 }
 
 export interface RecognizerInput {
@@ -32,6 +34,8 @@ export interface RecognizerInput {
   peaks: SpectralPeak[]
   onset: Onset | null
   verdict: SourceVerdict | null
+  /** Phổ mịn của đoạn âm kết thúc tại một thời điểm vừa qua (tốn thêm một FFT) */
+  finePeaks: (endTime: number) => SpectralPeak[]
 }
 
 /** Bỏ qua phần đầu nốt, khi khung phân tích còn lẫn âm trước đó (giây) */
@@ -53,7 +57,7 @@ interface ActiveNote {
   levelDb: number
   /** Tần số từng khung; null nếu khung đó không có cao độ rõ */
   pitches: (number | null)[]
-  peaks: SpectralPeak[]
+  finePeaksBefore: SpectralPeak[]
 }
 
 /**
@@ -68,12 +72,18 @@ export class NoteRecognizer {
     const { time, levelDb, peaks, onset, verdict } = input
     let detection: NoteDetection | null = null
     if (this.active && verdict?.startTime === this.active.startTime) {
-      detection = conclude(this.active, verdict.source)
+      detection = conclude(this.active, verdict.source, input.finePeaks(time))
       this.active = null
     }
     if (onset) {
-      const before = this.history.findLast((s) => s.time <= onset.time - BEFORE_MARGIN_SECONDS)
-      this.active = { startTime: onset.time, before, levelDb, pitches: [], peaks: [] }
+      const beforeTime = onset.time - BEFORE_MARGIN_SECONDS
+      this.active = {
+        startTime: onset.time,
+        before: this.history.findLast((s) => s.time <= beforeTime),
+        levelDb,
+        pitches: [],
+        finePeaksBefore: input.finePeaks(beforeTime),
+      }
     }
     if (this.active) {
       this.active.levelDb = Math.max(this.active.levelDb, levelDb)
@@ -85,13 +95,12 @@ export class NoteRecognizer {
   }
 
   private collect(note: ActiveNote, { yinHz, peaks }: RecognizerInput) {
-    note.peaks = peaks
     note.pitches.push(resolveFundamental(yinHz, freshPeaks(peaks, note.before?.peaks ?? [])))
   }
 }
 
 /** Lấy nốt xuất hiện ở nhiều khung nhất, độ lệch là trung vị của các khung đó. */
-function conclude(note: ActiveNote, source: SoundSource): NoteDetection {
+function conclude(note: ActiveNote, source: SoundSource, peaks: SpectralPeak[]): NoteDetection {
   const votes = new Map<number, number[]>()
   for (const hz of note.pitches) {
     if (hz === null) continue
@@ -110,6 +119,7 @@ function conclude(note: ActiveNote, source: SoundSource): NoteDetection {
     source,
     levelDb: note.levelDb,
     riseDb: note.levelDb - (note.before?.levelDb ?? -100),
-    peaks: note.peaks,
+    peaks,
+    freshPeaks: freshPeaks(peaks, note.finePeaksBefore),
   }
 }

@@ -1,9 +1,13 @@
+import { findPeakNear } from '../analysis/harmonics'
 import type { NoteDetection } from '../analysis/noteRecognizer'
+import type { SpectralPeak } from '../analysis/pitchDetector'
+import { midiToHz } from '../music/pitchMath'
 
-export type MatchVerdict = 'correct' | 'wrong' | 'ignored'
-export type MatchReason = 'match' | 'wrong-note' | 'wrong-octave' | 'no-pitch' | 'off-pitch' | 'not-piano' | 'unclear' | 'too-quiet' | 'unstable'
+export type MatchVerdict = 'correct' | 'partial' | 'wrong' | 'ignored'
+export type MatchReason = 'match' | 'missing-notes' | 'wrong-note' | 'wrong-octave' | 'no-pitch' | 'off-pitch' | 'not-piano' | 'unclear' | 'too-quiet' | 'unstable'
 
 export interface MatchResult {
+  /** 'partial': hợp âm mới đủ một phần, chờ các nốt còn lại */
   /** 'ignored': chưa đủ căn cứ để nói đúng hay sai, tiếp tục chờ */
   verdict: MatchVerdict
   reason: MatchReason
@@ -38,18 +42,51 @@ export function checkConfidence(note: NoteDetection, options: MatchOptions = DEF
   return null
 }
 
-/** Kết luận một lần đánh nghe từ microphone so với nốt cần đánh. */
+/** Sai lệch tần số cho phép khi tìm một nốt của hợp âm trong phổ (tỉ lệ, ≈ 35 cent) */
+const CHORD_TOLERANCE = 0.02
+const CHORD_MAX_HARMONIC = 10
+/** Phần âm lượng tối thiểu phải thuộc về các nốt của hợp âm */
+const CHORD_MIN_EXPLAINED = 0.8
+
+/**
+ * Kiểm tra hợp âm dựa trên các nốt đã biết trước: mỗi nốt phải có âm cơ bản trong phổ
+ * và những âm do lần đánh này tạo ra gần như đều thuộc về các nốt đó.
+ */
+function matchChord(peaks: SpectralPeak[], fresh: SpectralPeak[], targets: number[]): MatchResult {
+  const frequencies = targets.map(midiToHz)
+  const heard = targets.filter((_, i) => findPeakNear(peaks, frequencies[i], CHORD_TOLERANCE))
+  let total = 0
+  let explained = 0
+  for (const { hz, amplitude } of fresh) {
+    total += amplitude
+    const belongs = frequencies.some((f) => {
+      const n = Math.round(hz / f)
+      return n >= 1 && n <= CHORD_MAX_HARMONIC && Math.abs(hz / (n * f) - 1) <= CHORD_TOLERANCE
+    })
+    if (belongs) explained += amplitude
+  }
+  if (total === 0) return { verdict: 'ignored', reason: 'no-pitch', heard: [] }
+  if (explained / total < CHORD_MIN_EXPLAINED) return { verdict: 'wrong', reason: 'wrong-note', heard }
+  if (heard.length < targets.length) return { verdict: 'partial', reason: 'missing-notes', heard }
+  return { verdict: 'correct', reason: 'match', heard }
+}
+
+/**
+ * Kết luận một lần đánh nghe từ microphone so với (các) nốt cần đánh.
+ * Chỉ trả về 'correct' khi tín hiệu đáng tin, đúng cao độ và đủ mọi nốt.
+ */
 export function matchDetection(
   note: NoteDetection,
-  target: number,
+  targets: number[],
   options: MatchOptions = DEFAULT_MATCH_OPTIONS,
 ): MatchResult {
   const doubt = checkConfidence(note, options)
   if (doubt) return { verdict: 'ignored', reason: doubt, heard: [] }
+  if (targets.length > 1) return matchChord(note.peaks, note.freshPeaks, targets)
   if (note.midi === null) return { verdict: 'ignored', reason: 'no-pitch', heard: [] }
   if (note.stability < options.minStability) return { verdict: 'ignored', reason: 'unstable', heard: [] }
   if (Math.abs(note.cents) > options.toleranceCents) {
     return { verdict: 'ignored', reason: 'off-pitch', heard: [note.midi] }
   }
-  return compareNote(note.midi, target)
+  return compareNote(note.midi, targets[0])
 }

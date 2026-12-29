@@ -13,6 +13,9 @@ export const HOP_SIZE = 512
 /** Phần cuối khung dùng để đo mức tức thời và bắt đầu nốt (~21 ms ở 48 kHz) */
 export const SHORT_WINDOW = 1024
 const MAX_PEAKS = 24
+/** Phổ mịn (~5,9 Hz mỗi bậc) để tách các nốt trầm sát nhau trong hợp âm; chỉ tính khi cần */
+const FINE_SIZE = 8192
+const RECENT_SIZE = FINE_SIZE + 4096
 /** Phân loại nguồn âm chỉ cần các đỉnh chính */
 const MAIN_PEAKS = 12
 
@@ -44,6 +47,9 @@ export class AudioAnalyzer {
   private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
   private readonly gate = new NoiseGate()
   private readonly shortSpectrum = new SpectrumAnalyzer(SHORT_WINDOW)
+  private readonly fineSpectrum = new SpectrumAnalyzer(FINE_SIZE)
+  /** Các mẫu gần nhất, mẫu mới nhất ở cuối */
+  private readonly recent = new Float32Array(RECENT_SIZE)
   private readonly longSpectrum = new SpectrumAnalyzer(FRAME_SIZE)
   private readonly yin: YinDetector
   private readonly onsets: OnsetDetector
@@ -63,7 +69,16 @@ export class AudioAnalyzer {
     this.assembler.push(this.highPass.process(samples), (frame, start) => onFrame(this.analyze(frame, start)))
   }
 
+  /** Các đỉnh trong phổ mịn của đoạn kết thúc ở `endTime`, khi khung mới nhất kết thúc ở `now`. */
+  private finePeaks(now: number, endTime: number): SpectralPeak[] {
+    const back = Math.min(Math.max(Math.round((now - endTime) * this.sampleRate), 0), RECENT_SIZE - FINE_SIZE)
+    const spectrum = this.fineSpectrum.magnitudes(this.recent, RECENT_SIZE - FINE_SIZE - back)
+    return findSpectralPeaks(spectrum, this.sampleRate, { maxPeaks: MAX_PEAKS })
+  }
+
   private analyze(frame: Float32Array, start: number): AnalysisFrame {
+    this.recent.copyWithin(0, HOP_SIZE)
+    this.recent.set(frame.subarray(FRAME_SIZE - HOP_SIZE), RECENT_SIZE - HOP_SIZE)
     const levelDb = toDb(rmsOf(frame, FRAME_SIZE - SHORT_WINDOW))
     const { floorDb, open } = this.gate.update(levelDb, HOP_SIZE / this.sampleRate)
     const time = (start + FRAME_SIZE) / this.sampleRate
@@ -87,6 +102,7 @@ export class AudioAnalyzer {
       peaks,
       onset,
       verdict,
+      finePeaks: (endTime) => this.finePeaks(time, endTime),
     })
     return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset, pitch, peaks, verdict, note }
   }
