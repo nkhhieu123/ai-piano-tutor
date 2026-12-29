@@ -41,3 +41,29 @@ describe('phát hiện thiết bị MIDI', () => {
     expect(service.getState().status).toBe('off')
   })
 })
+
+describe('trình duyệt không hỗ trợ hoặc từ chối', () => {
+  it('không có Web MIDI: báo rõ, không ném lỗi', async () => {
+    const service = new MidiInputService() // jsdom không có requestMIDIAccess
+    await service.start()
+    expect(service.getState()).toMatchObject({ status: 'unsupported', error: expect.stringContaining('Web MIDI') })
+  })
+
+  it('bị từ chối quyền, sau đó cho phép và thử lại được', async () => {
+    const request = vi
+      .fn<() => Promise<MIDIAccess>>()
+      .mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'))
+      .mockResolvedValueOnce(new FakeMidiAccess(createPiano()).asAccess())
+    const service = new MidiInputService(request)
+    await service.start()
+    expect(service.getState()).toMatchObject({ status: 'denied', error: expect.stringContaining('từ chối') })
+    await service.start()
+    expect(service.getState().status).toBe('on')
+  })
+
+  it('lỗi khác được hiển thị nguyên nhân', async () => {
+    const service = new MidiInputService(() => Promise.reject(new Error('driver hỏng')))
+    await service.start()
+    expect(service.getState()).toMatchObject({ status: 'error', error: expect.stringContaining('driver hỏng') })
+  })
+})

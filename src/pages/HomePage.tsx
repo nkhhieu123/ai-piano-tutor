@@ -7,6 +7,7 @@ import PianoKeyboard from '../components/keyboard/PianoKeyboard'
 import EmptyState from '../components/layout/EmptyState'
 import Panel from '../components/layout/Panel'
 import Toolbar from '../components/layout/Toolbar'
+import MidiStatus from '../components/MidiStatus'
 import NoteInfoPanel from '../components/NoteInfoPanel'
 import PianoRoll from '../components/pianoRoll/PianoRoll'
 import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRenderer'
@@ -16,6 +17,7 @@ import SongControls from '../components/SongControls'
 import TransportControls from '../components/TransportControls'
 import { useAudioAnalysis } from '../hooks/useAudioAnalysis'
 import { useMicrophone } from '../hooks/useMicrophone'
+import { useMidiInput } from '../hooks/useMidiInput'
 import { useMidiPlayer } from '../hooks/useMidiPlayer'
 import { useNoteGuide } from '../hooks/useNoteGuide'
 import { usePractice } from '../hooks/usePractice'
@@ -41,6 +43,7 @@ function songSubtitle(song: Song | null): string {
 export default function HomePage() {
   const audio = usePianoAudio()
   const mic = useMicrophone()
+  const midi = useMidiInput()
   const loader = useSongLoader()
   const { song } = loader
   const player = useMidiPlayer(song)
@@ -155,6 +158,7 @@ export default function HomePage() {
         available={practice.available}
         hand={practice.hand}
         snapshot={practice.snapshot}
+        inputStatus={<MidiStatus status={midi.status} devices={midi.devices} error={midi.error} onConnect={midi.start} />}
         onStart={startPractice}
         onStop={stopPractice}
         onHandChange={practice.setHand}

@@ -1,4 +1,4 @@
-export type MidiStatus = 'off' | 'requesting' | 'on' | 'no-device' | 'error'
+export type MidiStatus = 'off' | 'requesting' | 'on' | 'no-device' | 'denied' | 'unsupported' | 'error'
 
 export interface MidiDevice {
   id: string
@@ -11,7 +11,16 @@ export interface MidiInputState {
   error: string | null
 }
 
-type RequestAccess = () => Promise<MIDIAccess>
+/** Trả về null nếu trình duyệt không có Web MIDI */
+type RequestAccess = () => Promise<MIDIAccess> | null
+
+const requestBrowserAccess: RequestAccess = () =>
+  typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator ? navigator.requestMIDIAccess() : null
+
+const UNSUPPORTED =
+  'Trình duyệt này không hỗ trợ Web MIDI. Hãy dùng Chrome, Edge hoặc Firefox (qua https:// hoặc localhost), hoặc luyện tập bằng microphone.'
+const DENIED =
+  'Bạn đã từ chối quyền dùng thiết bị MIDI. Hãy bấm biểu tượng ổ khoá trên thanh địa chỉ, cho phép MIDI rồi thử lại.'
 
 const OFF: MidiInputState = { status: 'off', devices: [], error: null }
 
@@ -24,7 +33,7 @@ export class MidiInputService {
   private listeners = new Set<() => void>()
   private readonly requestAccess: RequestAccess
 
-  constructor(requestAccess: RequestAccess = () => navigator.requestMIDIAccess()) {
+  constructor(requestAccess: RequestAccess = requestBrowserAccess) {
     this.requestAccess = requestAccess
   }
 
@@ -38,16 +47,26 @@ export class MidiInputService {
   async start(): Promise<void> {
     if (this.access || this.state.status === 'requesting') return
     const session = ++this.session
-    this.setState({ ...OFF, status: 'requesting' })
     try {
-      const access = await this.requestAccess()
+      const request = this.requestAccess()
+      if (!request) {
+        this.setState({ ...OFF, status: 'unsupported', error: UNSUPPORTED })
+        return
+      }
+      this.setState({ ...OFF, status: 'requesting' })
+      const access = await request
       if (session !== this.session) return
       this.access = access
       access.onstatechange = () => this.refreshDevices()
       this.refreshDevices()
     } catch (err) {
       if (session !== this.session) return
-      this.setState({ ...OFF, status: 'error', error: describeError(err) })
+      const denied = err instanceof DOMException && ['SecurityError', 'NotAllowedError'].includes(err.name)
+      this.setState(
+        denied
+          ? { ...OFF, status: 'denied', error: DENIED }
+          : { ...OFF, status: 'error', error: describeError(err) },
+      )
     }
   }
 

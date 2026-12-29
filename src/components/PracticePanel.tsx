@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { PracticeSnapshot } from '../services/practice/practiceSession'
 import type { HandFilter } from '../services/practice/practiceSteps'
 
@@ -6,6 +7,8 @@ interface PracticePanelProps {
   available: boolean
   hand: HandFilter
   snapshot: PracticeSnapshot
+  /** Trạng thái thiết bị nhận nốt */
+  inputStatus?: ReactNode
   onStart: () => void
   onStop: () => void
   onHandChange: (hand: HandFilter) => void
@@ -25,6 +28,7 @@ export default function PracticePanel({
   available,
   hand,
   snapshot,
+  inputStatus,
   onStart,
   onStop,
   onHandChange,
@@ -65,6 +69,7 @@ export default function PracticePanel({
           ))}
         </select>
       </label>
+      {inputStatus}
       {active && (
         <>
           <span data-testid="practice-progress" className="tabular-nums">
