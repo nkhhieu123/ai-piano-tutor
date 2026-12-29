@@ -6,6 +6,7 @@ import { feed, loadPianoSequence, TEST_SAMPLE_RATE } from '../test/audio'
 import { FakeMidiAccess, FakeMidiInput } from '../test/midi'
 import HomePage from './HomePage'
 
+const sound = vi.hoisted(() => ({ playSamples: vi.fn(), noteOn: vi.fn() }))
 const mic = vi.hoisted(() => ({
   state: { status: 'off', error: null, deviceLabel: null, sampleRate: null } as MicState,
   notify: () => {},
@@ -48,8 +49,9 @@ vi.mock('../services/audio/pianoSampler', () => {
       ensureAudioStarted: () => Promise.resolve(),
       isReady: () => true,
       now: () => performance.now() / 1000,
-      noteOn: vi.fn(),
+      noteOn: sound.noteOn,
       noteOff: vi.fn(),
+      playSamples: sound.playSamples,
       getVolume: () => 0.8,
       setVolume: vi.fn(),
       playbackOutput: { now: () => performance.now() / 1000, noteOn: vi.fn(), noteOff: vi.fn(), stopAll: vi.fn() },
@@ -78,6 +80,7 @@ const progress = () => screen.getByTestId('practice-progress').textContent
 const requestedNote = () =>
   within(screen.getByRole('region', { name: 'Thông tin nốt cần đánh' })).getAllByRole('listitem')[0].textContent
 
+beforeEach(() => vi.clearAllMocks())
 afterEach(() => vi.unstubAllGlobals())
 
 describe('luyện tập qua microphone (đàn piano thật)', () => {
@@ -116,6 +119,15 @@ describe('luyện tập qua microphone (đàn piano thật)', () => {
   })
 })
 
+it('bấm phím trên màn hình khi tập bằng microphone không được tính là đánh đàn', async () => {
+  await openSong([33, 60])
+  fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
+  await waitFor(() => expect(mic.chunk).not.toBeNull())
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'A1' }), { button: 0, pointerId: 1 })
+  playIntoMicrophone(loadPianoSequence().slice(0, 1.9 * TEST_SAMPLE_RATE)) // loa lọt vào mic
+  expect(progress()).toBe('Đã xong 0/2')
+})
+
 describe('luyện tập bằng đàn MIDI', () => {
   afterEach(() => Reflect.deleteProperty(navigator, 'requestMIDIAccess'))
 
@@ -137,6 +149,8 @@ describe('luyện tập bằng đàn MIDI', () => {
       screen.getByRole('button', { name }).querySelector('[data-flash]')?.getAttribute('data-flash')
     expect(screen.getByRole('button', { name: 'D4' })).toHaveAttribute('aria-pressed', 'true')
     expect([flashOf('D4'), flashOf('C4')]).toEqual(['wrong', undefined])
+    expect(sound.playSamples).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(sound.noteOn).toHaveBeenCalledWith(62, 90 / 127))
     expect([progress(), requestedNote()]).toEqual(['Đã xong 0/3', 'C4'])
     release(62)
     expect(screen.getByRole('button', { name: 'D4' })).toHaveAttribute('aria-pressed', 'false')
@@ -148,6 +162,25 @@ describe('luyện tập bằng đàn MIDI', () => {
       release(midi)
     }
     expect(progress()).toBe('Hoàn thành 3/3')
+    expect(sound.playSamples).toHaveBeenCalledTimes(4)
+  })
+
+  it('tắt được tiếng báo và tiếng đàn', async () => {
+    const piano = new FakeMidiInput('p1', 'Digital Piano')
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      configurable: true,
+      value: async () => new FakeMidiAccess(piano).asAccess(),
+    })
+    await openSong([60, 62])
+    fireEvent.click(screen.getByRole('radio', { name: 'Đàn MIDI' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tiếng báo' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tiếng đàn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
+    await waitFor(() => expect(screen.getByTestId('midi-status')).toHaveTextContent('Digital Piano'))
+    await act(async () => piano.send(0x90, 60, 90))
+    expect(progress()).toBe('Đã xong 1/2')
+    expect(sound.playSamples).not.toHaveBeenCalled()
+    expect(sound.noteOn).not.toHaveBeenCalled()
   })
 
   it('chuyển qua lại giữa MIDI và microphone: chỉ nguồn đang chọn được tính', async () => {

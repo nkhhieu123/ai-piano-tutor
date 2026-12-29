@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { NoteDetection } from '../services/analysis/noteRecognizer'
 import type { MidiNoteMessage } from '../services/midi/midiInput'
 import { PracticeSession } from '../services/practice/practiceSession'
@@ -8,6 +8,9 @@ import { buildGuide } from './useNoteGuide'
 
 /** Thiết bị nhận nốt người dùng đánh */
 export type InputSource = 'microphone' | 'midi'
+
+/** Sau khi ứng dụng tự phát tiếng đàn ra loa, bỏ qua microphone trong khoảng này (ms) */
+const APP_SOUND_MUTE_MS = 1500
 
 /** Chế độ luyện tập: bài nhạc đứng yên ở nốt hiện tại cho tới khi người dùng đánh đúng. */
 export function usePractice(notes: readonly NoteEvent[], duration: number) {
@@ -20,10 +23,17 @@ export function usePractice(notes: readonly NoteEvent[], duration: number) {
   const { index } = snapshot
   const guide = useMemo(() => buildGuide(steps[index]?.notes ?? [], steps[index + 1]?.notes ?? []), [steps, index])
 
+  const ignoreUntil = useRef(0)
+  /** Gọi khi ứng dụng phát tiếng đàn, để microphone không nhận nhầm là người dùng đánh. */
+  const ignoreAppSound = useCallback(() => {
+    ignoreUntil.current = performance.now() + APP_SOUND_MUTE_MS
+  }, [])
+
   const start = useCallback(() => setActive(true), [])
   const stop = useCallback(() => setActive(false), [])
   const submitDetection = useCallback(
     (note: NoteDetection) => {
+      if (performance.now() < ignoreUntil.current) return
       if (active && source === 'microphone') session.submitDetection(note)
     },
     [active, source, session],
@@ -56,6 +66,7 @@ export function usePractice(notes: readonly NoteEvent[], duration: number) {
     setSource,
     submitDetection,
     submitKey,
+    ignoreAppSound,
     previous,
     skip,
     restart,

@@ -15,6 +15,12 @@ interface PracticePanelProps {
   onStop: () => void
   onSourceChange: (source: InputSource) => void
   onHandChange: (hand: HandFilter) => void
+  /** Tiếng báo đúng/sai */
+  feedbackSound: boolean
+  onFeedbackSoundChange: (on: boolean) => void
+  /** Phát tiếng piano khi nhấn phím trên đàn MIDI */
+  keySound: boolean
+  onKeySoundChange: (on: boolean) => void
   onPrevious: () => void
   onSkip: () => void
   onRestart: () => void
@@ -31,6 +37,15 @@ const SOURCE_OPTIONS: { value: InputSource; label: string }[] = [
   { value: 'midi', label: 'Đàn MIDI' },
 ]
 
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-1.5 text-slate-400">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-sky-400" />
+      {label}
+    </label>
+  )
+}
+
 export default function PracticePanel({
   active,
   available,
@@ -42,6 +57,10 @@ export default function PracticePanel({
   onStop,
   onSourceChange,
   onHandChange,
+  feedbackSound,
+  onFeedbackSoundChange,
+  keySound,
+  onKeySoundChange,
   onPrevious,
   onSkip,
   onRestart,
@@ -94,6 +113,8 @@ export default function PracticePanel({
         ))}
       </div>
       {inputStatus}
+      <Toggle label="Tiếng báo" checked={feedbackSound} onChange={onFeedbackSoundChange} />
+      {source === 'midi' && <Toggle label="Tiếng đàn" checked={keySound} onChange={onKeySoundChange} />}
       {active && (
         <>
           <span data-testid="practice-progress" className="tabular-nums">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import AnalysisPanel from '../components/AnalysisPanel'
 import AudioStatus from '../components/AudioStatus'
 import KeyRangeSelector from '../components/keyboard/KeyRangeSelector'
@@ -25,7 +25,10 @@ import { useNoteGuide } from '../hooks/useNoteGuide'
 import { usePractice, type InputSource } from '../hooks/usePractice'
 import { usePianoAudio } from '../hooks/usePianoAudio'
 import { useSongLoader } from '../hooks/useSongLoader'
+import { createFeedbackSamples } from '../services/audio/feedbackSound'
+import { pianoSampler } from '../services/audio/pianoSampler'
 import { appConfig } from '../services/config'
+import type { MidiNoteMessage } from '../services/midi/midiInput'
 import { SAMPLE_SONG_URL } from '../services/midi/sampleSongs'
 import { KEY_RANGE_PRESETS } from '../services/music/keyboardLayout'
 import type { NoteEvent, Song } from '../types'
@@ -50,7 +53,33 @@ export default function HomePage() {
   const player = useMidiPlayer(song)
   const notes = song?.notes ?? NO_NOTES
   const practice = usePractice(notes, player.duration)
-  const midi = useMidiInput(practice.submitKey)
+  const [feedbackSound, setFeedbackSound] = useState(true)
+  const [keySound, setKeySound] = useState(true)
+  const { submitKey, ignoreAppSound } = practice
+  const { noteOn, noteOff } = audio
+  const onMidiNote = useCallback(
+    (message: MidiNoteMessage) => {
+      if (message.type === 'off') noteOff(message.midi)
+      else if (keySound) noteOn(message.midi, message.velocity)
+      submitKey(message)
+    },
+    [keySound, noteOn, noteOff, submitKey],
+  )
+  const midi = useMidiInput(onMidiNote)
+  const onScreenKeyDown = useCallback(
+    (key: number) => {
+      ignoreAppSound()
+      noteOn(key)
+    },
+    [ignoreAppSound, noteOn],
+  )
+  const onScreenKeyUp = useCallback(
+    (key: number) => {
+      ignoreAppSound()
+      noteOff(key)
+    },
+    [ignoreAppSound, noteOff],
+  )
   const analysis = useAudioAnalysis(mic.status === 'on', practice.submitDetection)
   const [rangeId, setRangeId] = useState(KEY_RANGE_PRESETS[0].id)
   const range = useMemo(
@@ -84,6 +113,14 @@ export default function HomePage() {
   const playbackGuide = useNoteGuide(notes, player.currentTime)
   const guide = practice.active ? practice.guide : playbackGuide
   const { feedback } = practice.snapshot
+  const verdict = practice.active ? feedback?.verdict : undefined
+  const feedbackId = feedback?.id
+  useEffect(() => {
+    if (!feedbackSound || (verdict !== 'correct' && verdict !== 'wrong')) return
+    pianoSampler.playSamples((sampleRate) => createFeedbackSamples(verdict, sampleRate))
+    // Chỉ phát khi có lần đánh mới, không phát lại khi đổi cài đặt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedbackId])
   const flash = useMemo(() => (practice.active ? flashFor(feedback) : null), [practice.active, feedback])
   const currentTime = practice.active ? practice.time : player.currentTime
   /** Bật thiết bị đang chọn và tắt thiết bị kia để hai nguồn không lẫn nhau. */
@@ -102,6 +139,8 @@ export default function HomePage() {
     else midi.stop()
   }
   const startPractice = () => {
+    // Bật âm thanh ngay trong thao tác bấm nút; sự kiện MIDI không được trình duyệt coi là thao tác người dùng.
+    pianoSampler.ensureAudioStarted().catch((err: unknown) => console.error('Không thể bật âm thanh', err))
     player.pause()
     activateSource(practice.source)
     practice.start()
@@ -192,6 +231,10 @@ export default function HomePage() {
         onStop={stopPractice}
         onSourceChange={changeSource}
         onHandChange={practice.setHand}
+        feedbackSound={feedbackSound}
+        onFeedbackSoundChange={setFeedbackSound}
+        keySound={keySound}
+        onKeySoundChange={setKeySound}
         onPrevious={practice.previous}
         onSkip={practice.skip}
         onRestart={practice.restart}
@@ -225,8 +268,8 @@ export default function HomePage() {
           requestedKeys={guide.requestedKeys}
           activeKeys={midi.pressedKeys}
           flash={flash}
-          onKeyDown={audio.noteOn}
-          onKeyUp={audio.noteOff}
+          onKeyDown={onScreenKeyDown}
+          onKeyUp={onScreenKeyUp}
         />
       </Panel>
       <ProgressBar currentTime={currentTime} duration={player.duration} onSeek={seek} />

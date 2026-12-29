@@ -165,6 +165,18 @@ export class PianoSampler {
     },
   }
 
+  /** Phát một đoạn âm ngắn (âm phản hồi), theo cùng âm lượng với tiếng đàn. */
+  playSamples(createSamples: (sampleRate: number) => Float32Array<ArrayBuffer>): void {
+    if (!this.volumeNode) return
+    const context = Tone.getContext()
+    const samples = createSamples(context.sampleRate)
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate)
+    buffer.copyToChannel(samples, 0)
+    const source = new Tone.ToneBufferSource(new Tone.ToneAudioBuffer(buffer)).connect(this.volumeNode)
+    source.onended = () => source.dispose()
+    source.start()
+  }
+
   /** Âm lượng 0..1 (áp dụng cho cả bàn phím và phát MIDI). */
   setVolume(value: number): void {
     this.volume = clamp01(value)
