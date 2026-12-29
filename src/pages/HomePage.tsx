@@ -11,6 +11,7 @@ import MidiStatus from '../components/MidiStatus'
 import NoteInfoPanel from '../components/NoteInfoPanel'
 import PianoRoll from '../components/pianoRoll/PianoRoll'
 import { DEFAULT_PIXELS_PER_SECOND } from '../components/pianoRoll/pianoRollRenderer'
+import PracticeFeedbackView from '../components/PracticeFeedbackView'
 import PracticePanel from '../components/PracticePanel'
 import ProgressBar from '../components/ProgressBar'
 import SongControls from '../components/SongControls'
@@ -192,7 +193,9 @@ export default function HomePage() {
         onSkip={practice.skip}
         onRestart={practice.restart}
       />
-      <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} emphasized={practice.active} />
+      <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} emphasized={practice.active}>
+        {practice.active && <PracticeFeedbackView snapshot={practice.snapshot} />}
+      </NoteInfoPanel>
       {mic.status === 'on' && <AnalysisPanel analysis={analysis} />}
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
         {song ? (
