@@ -86,6 +86,8 @@ describe('luyện tập qua microphone (đàn piano thật)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
     await waitFor(() => expect(mic.chunk).not.toBeNull())
     expect(progress()).toBe('Đã xong 0/7')
+    expect(requestedNote()).toBe('A1')
+    expect(screen.getByRole('button', { name: 'A1' })).toHaveAttribute('data-requested')
     expect(screen.getByRole('button', { name: 'Phát' })).toBeDisabled()
     playIntoMicrophone(loadPianoSequence())
     expect(progress()).toBe('Hoàn thành 7/7')

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 export interface NoteInfoItem {
   /** Tên nốt, ví dụ "C4" */
   name: string
@@ -9,6 +11,9 @@ interface NoteInfoPanelProps {
   current: NoteInfoItem[]
   /** Các nốt sắp tới */
   upcoming: NoteInfoItem[]
+  /** Phóng to nốt cần đánh (khi luyện tập) để nhìn rõ từ xa */
+  emphasized?: boolean
+  children?: ReactNode
 }
 
 const HAND_LABEL: Record<NoteInfoItem['hand'], string> = {
@@ -23,14 +28,14 @@ const HAND_CLASS: Record<NoteInfoItem['hand'], string> = {
   unknown: 'bg-slate-500/15 text-slate-300 ring-slate-500/40',
 }
 
-function NoteChips({ items }: { items: NoteInfoItem[] }) {
+function NoteChips({ items, large = false }: { items: NoteInfoItem[]; large?: boolean }) {
   return (
     <ul className="flex flex-wrap gap-1.5">
       {items.map((item, i) => (
         <li
           key={`${item.name}-${item.hand}-${i}`}
           title={HAND_LABEL[item.hand]}
-          className={`rounded px-2 py-0.5 text-xs font-semibold ring-1 ${HAND_CLASS[item.hand]}`}
+          className={`rounded font-semibold ring-1 ${large ? 'px-3 py-1 text-2xl' : 'px-2 py-0.5 text-xs'} ${HAND_CLASS[item.hand]}`}
         >
           {item.name}
         </li>
@@ -39,16 +44,16 @@ function NoteChips({ items }: { items: NoteInfoItem[] }) {
   )
 }
 
-export default function NoteInfoPanel({ current, upcoming }: NoteInfoPanelProps) {
+export default function NoteInfoPanel({ current, upcoming, emphasized = false, children }: NoteInfoPanelProps) {
   return (
     <section
       aria-label="Thông tin nốt cần đánh"
-      className="flex min-h-12 shrink-0 items-center gap-6 border-b border-surface-700 bg-surface-900/70 px-4 py-2 text-sm"
+      className={`flex shrink-0 items-center gap-6 border-b border-surface-700 bg-surface-900/70 px-4 py-2 text-sm ${emphasized ? 'min-h-16' : 'min-h-12'}`}
     >
       <div className="flex items-center gap-3">
         <span className="text-xs uppercase tracking-wide text-slate-500">Cần đánh</span>
         {current.length > 0 ? (
-          <NoteChips items={current} />
+          <NoteChips items={current} large={emphasized} />
         ) : (
           <span className="text-slate-500">—</span>
         )}
@@ -61,6 +66,7 @@ export default function NoteInfoPanel({ current, upcoming }: NoteInfoPanelProps)
           <span className="text-slate-500">—</span>
         )}
       </div>
+      {children}
       <div className="ml-auto flex items-center gap-3 text-xs text-slate-400">
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-note-right" /> Tay phải

@@ -192,7 +192,7 @@ export default function HomePage() {
         onSkip={practice.skip}
         onRestart={practice.restart}
       />
-      <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} />
+      <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} emphasized={practice.active} />
       {mic.status === 'on' && <AnalysisPanel analysis={analysis} />}
       <Panel label="Piano Roll" className="min-h-0 flex-1 bg-surface-950">
         {song ? (
