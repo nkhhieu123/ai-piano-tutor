@@ -12,10 +12,10 @@ export interface MidiInputState {
 }
 
 export interface MidiNoteMessage {
-  type: 'on'
+  type: 'on' | 'off'
   /** Số MIDI đúng như đàn gửi */
   midi: number
-  /** Lực nhấn 0..1 */
+  /** Lực nhấn 0..1; bằng 0 khi nhả phím */
   velocity: number
 }
 
@@ -42,6 +42,8 @@ export class MidiInputService {
   private session = 0
   private listeners = new Set<() => void>()
   private noteListeners = new Set<NoteListener>()
+  /** Phím đang giữ trên từng thiết bị */
+  private held = new Map<string, Set<number>>()
   private readonly requestAccess: RequestAccess
 
   constructor(requestAccess: RequestAccess = requestBrowserAccess) {
@@ -92,6 +94,7 @@ export class MidiInputService {
     if (this.access) {
       this.access.onstatechange = null
       this.access.inputs.forEach((input) => (input.onmidimessage = null))
+      this.releaseMissing([])
     }
     this.access = null
     this.setState(OFF)
@@ -100,14 +103,32 @@ export class MidiInputService {
   private refreshDevices() {
     if (!this.access) return
     const inputs = [...this.access.inputs.values()].filter((input) => input.state === 'connected')
+    this.releaseMissing(inputs.map((input) => input.id))
     for (const input of inputs) {
       input.onmidimessage = (event) => {
         const message = event.data && parseNoteMessage(event.data)
-        if (message) this.noteListeners.forEach((l) => l(message))
+        if (message) this.handleNote(input.id, message)
       }
     }
     const devices = inputs.map((input) => ({ id: input.id, name: input.name || 'Thiết bị MIDI' }))
     this.setState({ status: devices.length > 0 ? 'on' : 'no-device', devices, error: null })
+  }
+
+  private handleNote(deviceId: string, message: MidiNoteMessage) {
+    const keys = this.held.get(deviceId) ?? new Set()
+    this.held.set(deviceId, keys)
+    if (message.type === 'on') keys.add(message.midi)
+    else keys.delete(message.midi)
+    this.noteListeners.forEach((l) => l(message))
+  }
+
+  /** Đàn bị rút khi đang giữ phím sẽ không gửi Note Off nữa: tự nhả các phím đó. */
+  private releaseMissing(connectedIds: string[]) {
+    for (const [id, keys] of this.held) {
+      if (connectedIds.includes(id)) continue
+      for (const midi of [...keys]) this.handleNote(id, { type: 'off', midi, velocity: 0 })
+      this.held.delete(id)
+    }
   }
 
   private setState(next: MidiInputState) {
@@ -117,12 +138,16 @@ export class MidiInputService {
 }
 
 const NOTE_ON = 0x90
+const NOTE_OFF = 0x80
 
 /** Đọc thông điệp nốt trên mọi kênh; trả về null với thông điệp khác (pedal, đồng hồ…). */
 export function parseNoteMessage(data: Uint8Array): MidiNoteMessage | null {
   if (data.length < 3) return null
   const [status, midi, velocity] = data
-  if ((status & 0xf0) === NOTE_ON && velocity > 0) return { type: 'on', midi, velocity: velocity / 127 }
+  const command = status & 0xf0
+  if (command === NOTE_ON && velocity > 0) return { type: 'on', midi, velocity: velocity / 127 }
+  // Nhiều đàn gửi Note On với lực 0 thay cho Note Off.
+  if (command === NOTE_OFF || command === NOTE_ON) return { type: 'off', midi, velocity: 0 }
   return null
 }
 

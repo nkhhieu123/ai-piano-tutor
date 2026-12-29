@@ -87,7 +87,25 @@ describe('sự kiện phím', () => {
     ])
     service.stop()
     piano.send(0x90, 62, 100)
-    expect(messages).toHaveLength(2)
+    expect(messages.filter((m) => m.type === 'on')).toHaveLength(2)
+  })
+
+  it('đọc Note Off, kể cả dạng Note On với lực 0', async () => {
+    const piano = createPiano()
+    const { messages } = await record(piano)
+    piano.send(0x90, 60, 100)
+    piano.send(0x80, 60, 64)
+    piano.send(0x90, 62, 100)
+    piano.send(0x90, 62, 0)
+    expect(messages.map((m) => `${m.type} ${m.midi}`)).toEqual(['on 60', 'off 60', 'on 62', 'off 62'])
+  })
+
+  it('rút đàn khi đang giữ phím: tự nhả phím', async () => {
+    const piano = createPiano()
+    const { access, messages } = await record(piano)
+    piano.send(0x90, 60, 100)
+    access.unplug(piano)
+    expect(messages.at(-1)).toEqual({ type: 'off', midi: 60, velocity: 0 })
   })
 
   it('bỏ qua pedal, đồng hồ và active sensing', async () => {
