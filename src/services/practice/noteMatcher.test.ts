@@ -1,7 +1,7 @@
 import { feed, loadPianoSequence, PIANO_SEQUENCE, TEST_SAMPLE_RATE } from '../../test/audio'
 import { AudioAnalyzer } from '../analysis/audioAnalyzer'
 import type { NoteDetection } from '../analysis/noteRecognizer'
-import { compareNote, matchDetection } from './noteMatcher'
+import { compareNote, DEFAULT_MATCH_OPTIONS, matchDetection } from './noteMatcher'
 
 function listen(samples: Float32Array): NoteDetection[] {
   const analyzer = new AudioAnalyzer(TEST_SAMPLE_RATE)
@@ -17,6 +17,32 @@ describe('compareNote', () => {
     expect(compareNote(62, 60)).toMatchObject({ verdict: 'wrong', reason: 'wrong-note' })
     expect(compareNote(72, 60)).toMatchObject({ verdict: 'wrong', reason: 'wrong-octave' })
     expect(compareNote(48, 60)).toMatchObject({ verdict: 'wrong', reason: 'wrong-octave' })
+  })
+})
+
+const detection = (over: Partial<NoteDetection> = {}): NoteDetection => ({
+  startTime: 1,
+  midi: 60,
+  cents: 3,
+  stability: 1,
+  source: 'piano',
+  levelDb: -25,
+  riseDb: 30,
+  peaks: [{ hz: 261.6, amplitude: 0.05 }],
+  ...over,
+})
+
+describe('ngưỡng sai số cao độ', () => {
+  it('trong ngưỡng thì nhận, ngoài ngưỡng thì chưa kết luận đúng hay sai', () => {
+    expect(matchDetection(detection({ cents: 39 }), 60).verdict).toBe('correct')
+    expect(matchDetection(detection({ cents: -39 }), 60).verdict).toBe('correct')
+    expect(matchDetection(detection({ cents: 45 }), 60)).toMatchObject({ verdict: 'ignored', reason: 'off-pitch' })
+    expect(matchDetection(detection({ midi: 61, cents: -45 }), 60).verdict).toBe('ignored')
+  })
+
+  it('có thể đặt ngưỡng chặt hơn', () => {
+    const strict = { ...DEFAULT_MATCH_OPTIONS, toleranceCents: 10 }
+    expect(matchDetection(detection({ cents: 15 }), 60, strict).verdict).toBe('ignored')
   })
 })
 
