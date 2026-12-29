@@ -1,4 +1,5 @@
 import { hzToMidi } from '../music/pitchMath'
+import { freshPeaks, resolveFundamental } from './harmonics'
 import type { Onset } from './onsetDetector'
 import type { SpectralPeak } from './pitchDetector'
 import type { SoundSource, SourceVerdict } from './sourceClassifier'
@@ -26,7 +27,7 @@ export interface RecognizerInput {
   time: number
   levelDb: number
   signal: boolean
-  /** Tần số cơ bản của khung */
+  /** Tần số từ YIN, chưa kiểm tra */
   yinHz: number | null
   peaks: SpectralPeak[]
   onset: Onset | null
@@ -43,6 +44,7 @@ const BEFORE_MARGIN_SECONDS = 0.01
 interface Snapshot {
   time: number
   levelDb: number
+  peaks: SpectralPeak[]
 }
 
 interface ActiveNote {
@@ -63,7 +65,7 @@ export class NoteRecognizer {
   private active: ActiveNote | null = null
 
   update(input: RecognizerInput): NoteDetection | null {
-    const { time, levelDb, onset, verdict } = input
+    const { time, levelDb, peaks, onset, verdict } = input
     let detection: NoteDetection | null = null
     if (this.active && verdict?.startTime === this.active.startTime) {
       detection = conclude(this.active, verdict.source)
@@ -77,14 +79,14 @@ export class NoteRecognizer {
       this.active.levelDb = Math.max(this.active.levelDb, levelDb)
       if (input.signal && time - this.active.startTime >= SETTLE_SECONDS) this.collect(this.active, input)
     }
-    this.history.push({ time, levelDb })
+    this.history.push({ time, levelDb, peaks })
     if (this.history.length > HISTORY_FRAMES) this.history.shift()
     return detection
   }
 
   private collect(note: ActiveNote, { yinHz, peaks }: RecognizerInput) {
     note.peaks = peaks
-    note.pitches.push(yinHz)
+    note.pitches.push(resolveFundamental(yinHz, freshPeaks(peaks, note.before?.peaks ?? [])))
   }
 }
 

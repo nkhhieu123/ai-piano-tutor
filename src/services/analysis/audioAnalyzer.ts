@@ -12,7 +12,9 @@ export const FRAME_SIZE = 4096
 export const HOP_SIZE = 512
 /** Phần cuối khung dùng để đo mức tức thời và bắt đầu nốt (~21 ms ở 48 kHz) */
 export const SHORT_WINDOW = 1024
-const MAX_PEAKS = 12
+const MAX_PEAKS = 24
+/** Phân loại nguồn âm chỉ cần các đỉnh chính */
+const MAIN_PEAKS = 12
 
 /** Kết quả phân tích một khung. */
 export interface AnalysisFrame {
@@ -72,15 +74,16 @@ export class AudioAnalyzer {
     // Không tốn công phân tích tần số khi chỉ có nhiễu nền.
     const longSpectrum = open ? this.longSpectrum.magnitudes(frame) : null
     const peaks = longSpectrum ? findSpectralPeaks(longSpectrum, this.sampleRate, { maxPeaks: MAX_PEAKS }) : []
+    const mainPeaks = peaks.slice(0, MAIN_PEAKS)
     const yin = open ? this.yin.detect(frame) : null
-    const pitch = estimatePitch(yin, peaks)
-    const tonality = () => (longSpectrum ? tonalityOf(longSpectrum, peaks, this.sampleRate) : 0)
-    const verdict = this.classifier.update(time, peaks, tonality, onset, offset)
+    const pitch = estimatePitch(yin, mainPeaks)
+    const tonality = () => (longSpectrum ? tonalityOf(longSpectrum, mainPeaks, this.sampleRate) : 0)
+    const verdict = this.classifier.update(time, mainPeaks, tonality, onset, offset)
     const note = this.recognizer.update({
       time,
       levelDb,
       signal: open,
-      yinHz: pitch?.hz ?? null,
+      yinHz: yin?.hz ?? null,
       peaks,
       onset,
       verdict,

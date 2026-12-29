@@ -15,9 +15,40 @@ export const PIANO_SEQUENCE = [
   { midis: [60, 63, 66], start: 7, duration: 0.7 },
 ]
 
+/**
+ * Các tình huống khó trong piano-cases.wav: giữ pedal (nốt trước còn ngân), đánh lại nhanh,
+ * quãng cao, hợp âm.
+ */
+export const PIANO_CASES = {
+  pedal: [
+    { midis: [60], start: 0.5 },
+    { midis: [60], start: 1 },
+    { midis: [67], start: 1.5 },
+  ],
+  fastRepeat: [
+    { midis: [67], start: 3.3 },
+    { midis: [67], start: 3.55 },
+    { midis: [67], start: 3.8 },
+  ],
+  high: [
+    { midis: [101], start: 4.5 },
+    { midis: [102], start: 5.2 },
+    { midis: [105], start: 5.9 },
+  ],
+  chords: [
+    { midis: [48, 52, 55, 64], start: 6.8 },
+    { midis: [60, 64, 67], start: 7.8 },
+    { midis: [52, 55, 60], start: 8.8 },
+    { midis: [57, 60, 64, 69], start: 9.8 },
+  ],
+}
+
+export const loadPianoSequence = () => loadRecording('piano-sequence.wav')
+export const loadPianoCases = () => loadRecording('piano-cases.wav')
+
 /** Đọc bản ghi piano thật (WAV PCM 16-bit mono, header 44 byte). */
-export function loadPianoSequence(): Float32Array {
-  const file = readFileSync(resolve(__dirname, 'audio/piano-sequence.wav'))
+function loadRecording(name: string): Float32Array {
+  const file = readFileSync(resolve(__dirname, 'audio', name))
   const samples = new Float32Array((file.length - 44) / 2)
   for (let i = 0; i < samples.length; i++) samples[i] = file.readInt16LE(44 + i * 2) / 32768
   return samples

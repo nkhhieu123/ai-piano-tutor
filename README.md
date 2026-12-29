@@ -84,11 +84,11 @@ bước 512 mẫu) và hiển thị kết quả dưới khu vực thông tin n�
 | Bắt đầu nốt | Spectral flux với ngưỡng thích nghi |
 | Kết thúc nốt | Âm tắt về mức nền / giảm 35 dB so với đỉnh, hoặc có nốt mới |
 | Tần số | Thuật toán YIN cho nốt đơn, kèm các đỉnh phổ |
+| Nốt nhạc | Gộp các khung của một lần đánh, chọn nốt ổn định nhất, kiểm tra âm bội để không nhầm quãng tám |
 | Nguồn âm | Độ tập trung và độ ổn định của các đỉnh phổ sau khoảng 0,2 giây |
 
 Giới hạn hiện tại:
 
-- Hợp âm chỉ có các đỉnh phổ, chưa tách thành từng nốt.
 - Nốt nhỏ dần chìm vào nhiễu sẽ được tính là kết thúc sớm hơn lúc nhả phím.
-- Phím cao nhất (C8) chưa đọc được tần số ổn định và có thể bị nhận là "Không phải piano".
+- Hai phím cao nhất (B7, C8) chưa đọc được cao độ ổn định và có thể bị nhận là "Không phải piano".
 - Âm rất ngắn được ghi "Chưa rõ"; nhạc cụ khác hoặc tiếng bíp có cao độ cố định có thể bị nhận là piano.

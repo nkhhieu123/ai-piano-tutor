@@ -1,4 +1,4 @@
-import { feed, loadPianoSequence, mix, PIANO_SEQUENCE, TEST_SAMPLE_RATE, whiteNoise } from '../../test/audio'
+import { feed, loadPianoCases, loadPianoSequence, mix, PIANO_CASES, PIANO_SEQUENCE, TEST_SAMPLE_RATE, whiteNoise } from '../../test/audio'
 import { AudioAnalyzer } from './audioAnalyzer'
 import type { NoteDetection } from './noteRecognizer'
 
@@ -28,6 +28,15 @@ describe('NoteRecognizer (đàn piano thật)', () => {
   it('hợp âm không bị báo thành một nốt đơn ổn định', () => {
     const chord = recognize(loadPianoSequence()).at(-1)!
     expect(chord.midi === null || chord.stability < 0.5).toBe(true)
+  })
+
+  it('không nhầm quãng tám khi nốt cũ còn ngân, đánh lại nhanh hoặc ở quãng cao', () => {
+    const notes = recognize(loadPianoCases())
+    for (const { midis, start } of [...PIANO_CASES.pedal, ...PIANO_CASES.fastRepeat, ...PIANO_CASES.high]) {
+      const note = notes.find((n) => Math.abs(n.startTime - start) < 0.05)
+      expect(note?.midi).toBe(midis[0])
+      expect(note!.stability).toBeGreaterThan(0.5)
+    }
   })
 
   it('chỉ có nhiễu: không có nốt', () => {
