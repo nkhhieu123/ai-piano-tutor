@@ -1,4 +1,5 @@
-import type { MatchResult } from './noteMatcher'
+import type { NoteDetection } from '../analysis/noteRecognizer'
+import { matchDetection, type MatchResult } from './noteMatcher'
 import type { PracticeStep } from './practiceSteps'
 
 /** Kết quả của lần đánh gần nhất, để hiển thị cho người dùng. */
@@ -45,6 +46,21 @@ export class PracticeSession {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /**
+   * Nhận một lần đánh nghe từ microphone. Khi im lặng thì không có lần đánh nào, nên bước
+   * hiện tại cứ chờ, không giới hạn thời gian; âm không rõ hoặc không phải piano cũng vậy.
+   */
+  submitDetection(note: NoteDetection): void {
+    const { step } = this.snapshot
+    if (!step) return
+    this.apply(
+      matchDetection(
+        note,
+        step.notes.map((n) => n.midi),
+      ),
+    )
   }
 
   /** Xử lý kết quả so sánh của một lần đánh. */
