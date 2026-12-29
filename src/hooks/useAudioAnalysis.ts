@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AudioAnalyzer, type AnalysisFrame } from '../services/analysis/audioAnalyzer'
 import type { NoteDetection } from '../services/analysis/noteRecognizer'
 import type { NoteOff } from '../services/analysis/noteSegmenter'
@@ -23,8 +23,18 @@ export interface LiveAnalysis {
   lastNote: NoteDetection | null
 }
 
-/** Phân tích liên tục tín hiệu microphone khi `enabled`. */
-export function useAudioAnalysis(enabled: boolean): LiveAnalysis | null {
+/**
+ * Phân tích liên tục tín hiệu microphone khi `enabled`.
+ * `onNote` được gọi ngay cho mỗi lần đánh, không phụ thuộc nhịp cập nhật giao diện.
+ */
+export function useAudioAnalysis(
+  enabled: boolean,
+  onNote?: (note: NoteDetection) => void,
+): LiveAnalysis | null {
+  const onNoteRef = useRef(onNote)
+  useEffect(() => {
+    onNoteRef.current = onNote
+  }, [onNote])
   const [analysis, setAnalysis] = useState<LiveAnalysis | null>(null)
 
   useEffect(() => {
@@ -35,6 +45,7 @@ export function useAudioAnalysis(enabled: boolean): LiveAnalysis | null {
     const unsubscribe = microphone.onChunk((chunk) => {
       analyzer ??= new AudioAnalyzer(chunk.sampleRate)
       analyzer.push(chunk.samples, (frame) => {
+        if (frame.note) onNoteRef.current?.(frame.note)
         live = {
           frame,
           onsetCount: (live?.onsetCount ?? 0) + (frame.onset ? 1 : 0),
