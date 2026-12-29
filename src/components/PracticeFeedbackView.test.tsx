@@ -30,4 +30,38 @@ describe('PracticeFeedbackView', () => {
     rerender(<PracticeFeedbackView snapshot={snapshot({ feedback: feedback({ heard: [60, 64] }) })} />)
     expect(screen.getByTestId('practice-heard')).toHaveTextContent('C4 E4')
   })
+
+  it.each([
+    ['chờ', snapshot(), 'waiting', 'ĐANG CHỜ'],
+    ['đúng', snapshot({ feedback: feedback({}) }), 'correct', 'ĐÚNG'],
+    [
+      'sai nốt',
+      snapshot({ feedback: feedback({ verdict: 'wrong', reason: 'wrong-note', heard: [62] }) }),
+      'wrong',
+      'SAICần C4',
+    ],
+    [
+      'sai quãng tám',
+      snapshot({ feedback: feedback({ verdict: 'wrong', reason: 'wrong-octave', heard: [72] }) }),
+      'wrong',
+      'sai quãng tám, cần C4',
+    ],
+    [
+      'thiếu nốt hợp âm',
+      snapshot({ feedback: feedback({ verdict: 'partial', reason: 'missing-notes', expected: [60, 64] }) }),
+      'partial',
+      'Cần đủ C4 E4',
+    ],
+    [
+      'chưa rõ',
+      snapshot({ feedback: feedback({ verdict: 'ignored', reason: 'too-quiet', heard: [] }) }),
+      'ignored',
+      'Âm quá nhỏ',
+    ],
+    ['xong bài', snapshot({ index: 3, step: null, feedback: feedback({}) }), 'finished', 'HOÀN THÀNH'],
+  ])('trạng thái %s', (_, snap, kind, text) => {
+    render(<PracticeFeedbackView snapshot={snap} />)
+    expect(screen.getByTestId('practice-status')).toHaveAttribute('data-status', kind)
+    expect(screen.getByTestId('practice-status')).toHaveTextContent(text)
+  })
 })
