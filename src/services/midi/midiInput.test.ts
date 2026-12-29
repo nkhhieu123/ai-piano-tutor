@@ -1,5 +1,5 @@
 import { FakeMidiAccess, FakeMidiInput } from '../../test/midi'
-import { MidiInputService } from './midiInput'
+import { MidiInputService, type MidiNoteMessage } from './midiInput'
 
 const createPiano = () => new FakeMidiInput('p1', 'Digital Piano')
 
@@ -65,5 +65,37 @@ describe('trình duyệt không hỗ trợ hoặc từ chối', () => {
     const service = new MidiInputService(() => Promise.reject(new Error('driver hỏng')))
     await service.start()
     expect(service.getState()).toMatchObject({ status: 'error', error: expect.stringContaining('driver hỏng') })
+  })
+})
+
+async function record(piano: FakeMidiInput) {
+  const messages: MidiNoteMessage[] = []
+  const connection = await connect(piano)
+  connection.service.onNote((m) => messages.push(m))
+  return { ...connection, messages }
+}
+
+describe('sự kiện phím', () => {
+  it('đọc Note On với đúng phím và lực nhấn, trên mọi kênh', async () => {
+    const piano = createPiano()
+    const { messages, service } = await record(piano)
+    piano.send(0x90, 60, 127)
+    piano.send(0x95, 64, 64)
+    expect(messages).toEqual([
+      { type: 'on', midi: 60, velocity: 1 },
+      { type: 'on', midi: 64, velocity: 64 / 127 },
+    ])
+    service.stop()
+    piano.send(0x90, 62, 100)
+    expect(messages).toHaveLength(2)
+  })
+
+  it('bỏ qua pedal, đồng hồ và active sensing', async () => {
+    const piano = createPiano()
+    const { messages } = await record(piano)
+    piano.send(0xb0, 64, 127)
+    piano.send(0xf8)
+    piano.send(0xfe)
+    expect(messages).toEqual([])
   })
 })

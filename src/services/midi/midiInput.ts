@@ -11,6 +11,16 @@ export interface MidiInputState {
   error: string | null
 }
 
+export interface MidiNoteMessage {
+  type: 'on'
+  /** Số MIDI đúng như đàn gửi */
+  midi: number
+  /** Lực nhấn 0..1 */
+  velocity: number
+}
+
+type NoteListener = (message: MidiNoteMessage) => void
+
 /** Trả về null nếu trình duyệt không có Web MIDI */
 type RequestAccess = () => Promise<MIDIAccess> | null
 
@@ -31,6 +41,7 @@ export class MidiInputService {
   /** Tăng mỗi lần bật/tắt để bỏ qua yêu cầu cũ còn đang chờ */
   private session = 0
   private listeners = new Set<() => void>()
+  private noteListeners = new Set<NoteListener>()
   private readonly requestAccess: RequestAccess
 
   constructor(requestAccess: RequestAccess = requestBrowserAccess) {
@@ -42,6 +53,12 @@ export class MidiInputService {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Nhận sự kiện phím từ mọi thiết bị đang cắm. */
+  onNote(listener: NoteListener): () => void {
+    this.noteListeners.add(listener)
+    return () => this.noteListeners.delete(listener)
   }
 
   async start(): Promise<void> {
@@ -72,7 +89,10 @@ export class MidiInputService {
 
   stop(): void {
     this.session++
-    if (this.access) this.access.onstatechange = null
+    if (this.access) {
+      this.access.onstatechange = null
+      this.access.inputs.forEach((input) => (input.onmidimessage = null))
+    }
     this.access = null
     this.setState(OFF)
   }
@@ -80,6 +100,12 @@ export class MidiInputService {
   private refreshDevices() {
     if (!this.access) return
     const inputs = [...this.access.inputs.values()].filter((input) => input.state === 'connected')
+    for (const input of inputs) {
+      input.onmidimessage = (event) => {
+        const message = event.data && parseNoteMessage(event.data)
+        if (message) this.noteListeners.forEach((l) => l(message))
+      }
+    }
     const devices = inputs.map((input) => ({ id: input.id, name: input.name || 'Thiết bị MIDI' }))
     this.setState({ status: devices.length > 0 ? 'on' : 'no-device', devices, error: null })
   }
@@ -88,6 +114,16 @@ export class MidiInputService {
     this.state = next
     this.listeners.forEach((l) => l())
   }
+}
+
+const NOTE_ON = 0x90
+
+/** Đọc thông điệp nốt trên mọi kênh; trả về null với thông điệp khác (pedal, đồng hồ…). */
+export function parseNoteMessage(data: Uint8Array): MidiNoteMessage | null {
+  if (data.length < 3) return null
+  const [status, midi, velocity] = data
+  if ((status & 0xf0) === NOTE_ON && velocity > 0) return { type: 'on', midi, velocity: velocity / 127 }
+  return null
 }
 
 function describeError(err: unknown): string {
