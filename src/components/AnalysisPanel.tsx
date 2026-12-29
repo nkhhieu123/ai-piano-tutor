@@ -1,5 +1,6 @@
 import type { LiveAnalysis } from '../hooks/useAudioAnalysis'
 import type { SoundSource } from '../services/analysis/sourceClassifier'
+import { hzToMidi } from '../services/music/pitchMath'
 
 /** Số đỉnh phổ hiển thị, từ mạnh đến yếu */
 const SHOWN_PEAKS = 4
@@ -8,6 +9,13 @@ const SOURCE_LABEL: Record<SoundSource, { text: string; className: string }> = {
   piano: { text: 'Đàn piano', className: 'text-green-400' },
   other: { text: 'Không phải piano', className: 'text-amber-400' },
   unclear: { text: 'Chưa rõ', className: '' },
+}
+
+/** Ví dụ: "MIDI 60 (+3 cent)" */
+function describePitch(hz: number): string {
+  const { midi, cents } = hzToMidi(hz)
+  const rounded = Math.round(cents)
+  return `MIDI ${midi} (${rounded > 0 ? '+' : ''}${rounded} cent)`
 }
 
 interface AnalysisPanelProps {
@@ -41,6 +49,9 @@ function AnalysisDetails({ analysis }: { analysis: LiveAnalysis }) {
         <span className="w-28">Nhiễu nền {Math.round(frame.noiseFloorDb)} dB</span>
         <span data-testid="analysis-pitch" className="w-32 text-slate-200">
           Tần số {frame.pitch ? `${frame.pitch.hz.toFixed(1)} Hz` : '—'}
+        </span>
+        <span data-testid="analysis-note" className="w-44 text-slate-200">
+          Nốt {frame.pitch ? describePitch(frame.pitch.hz) : '—'}
         </span>
         <span data-testid="analysis-peaks">Đỉnh phổ {peaks.length > 0 ? `${peaks.join(' · ')} Hz` : '—'}</span>
       </div>
