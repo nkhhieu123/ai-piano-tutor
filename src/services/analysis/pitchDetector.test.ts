@@ -1,4 +1,6 @@
 import { feed, loadPianoSequence, mix, PIANO_SEQUENCE, TEST_SAMPLE_RATE as SR, whiteNoise } from '../../test/audio'
+import { pitchClassOf } from '../music/noteUtils'
+import { hzToMidi } from '../music/pitchMath'
 import { AudioAnalyzer, type AnalysisFrame } from './audioAnalyzer'
 
 const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
@@ -27,6 +29,15 @@ describe('phân tích tần số (đàn piano thật)', () => {
       expect(found.length).toBeGreaterThan(10)
       for (const f of found) expect(Math.abs(cents(f.pitch!.hz, midiToHz(note.midis[0])))).toBeLessThan(25)
     }
+  })
+
+  it('ra đúng tên nốt', () => {
+    const frames = analyze(loadPianoSequence())
+    const names = PIANO_SEQUENCE.filter((n) => n.midis.length === 1).map((note) => {
+      const found = new Set(during(frames, note).map((f) => pitchClassOf(hzToMidi(f.pitch!.hz).midi)))
+      return [...found].join('/')
+    })
+    expect(names).toEqual(['A', 'C', 'A', 'C', 'C', 'C', 'C'])
   })
 
   it('hợp âm: không báo sai một nốt đơn, các đỉnh phổ chứa đủ các nốt', () => {
