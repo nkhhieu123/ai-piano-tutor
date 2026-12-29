@@ -16,7 +16,7 @@ export interface PracticeFeedback extends MatchResult {
 }
 
 export interface PracticeSnapshot {
-  /** Bước hiện tại */
+  /** Bước hiện tại; bằng `total` khi đã xong cả bài */
   index: number
   step: PracticeStep | null
   total: number
@@ -36,7 +36,10 @@ export class PracticeSession {
   private lastStrike: { midis: number[]; startTime: number } | null = null
   private listeners = new Set<() => void>()
 
+  private readonly steps: readonly PracticeStep[]
+
   constructor(steps: readonly PracticeStep[]) {
+    this.steps = steps
     this.snapshot = {
       index: 0,
       step: steps[0] ?? null,
@@ -91,9 +94,15 @@ export class PracticeSession {
     if (result.verdict === 'wrong') this.update({ wrongAtStep: wrongAtStep + 1, wrongTotal: wrongTotal + 1 })
   }
 
+  /** Bước hiện tại đã được xác nhận: đánh dấu rồi mới chuyển sang bước kế tiếp. */
   private complete() {
     const { index, completed } = this.snapshot
-    this.update({ completed: new Set(completed).add(index) })
+    this.update({
+      completed: new Set(completed).add(index),
+      index: index + 1,
+      step: this.steps[index + 1] ?? null,
+      wrongAtStep: 0,
+    })
   }
 
   private update(patch: Partial<PracticeSnapshot>) {

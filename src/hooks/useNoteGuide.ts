@@ -33,6 +33,6 @@ export function useNoteGuide(notes: readonly NoteEvent[], time: number): NoteGui
   return cached.guide
 }
 
-function buildGuide(active: NoteEvent[], upcoming: NoteEvent[]): NoteGuide {
+export function buildGuide(active: NoteEvent[], upcoming: NoteEvent[]): NoteGuide {
   return { requestedKeys: toKeyHandMap(active), current: toItems(active), upcoming: toItems(upcoming) }
 }

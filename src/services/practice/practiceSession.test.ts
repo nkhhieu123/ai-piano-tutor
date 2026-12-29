@@ -51,6 +51,29 @@ describe('PracticeSession', () => {
     expect(listener).toHaveBeenCalled()
   })
 
+  it('luồng C4 → D4: sai D4 thì giữ C4, đúng C4 mới chuyển sang D4', () => {
+    const session = createSession()
+    const current = () => session.getSnapshot().step?.notes[0].name
+    session.submitDetection(detection(62, 1))
+    expect(current()).toBe('C4')
+    session.submitDetection(detection(60, 2))
+    expect(current()).toBe('D4')
+    session.submitDetection(detection(60, 2.5, 1)) // C4 còn ngân
+    expect([current(), session.getSnapshot().wrongTotal]).toEqual(['D4', 1])
+    session.submitDetection(detection(62, 3))
+    session.submitDetection(detection(64, 4))
+    expect(session.getSnapshot()).toMatchObject({ index: 3, step: null, wrongTotal: 1 })
+    session.submitDetection(detection(64, 5)) // hết bài: không còn gì để so sánh
+    expect(session.getSnapshot().completed.size).toBe(3)
+  })
+
+  it('đàn piano thật: đánh đúng cả bài thì chuyển lần lượt từng nốt tới hết', () => {
+    const melody = [33, 60, 69, 84, 60, 60, 60].map((midi, i) => note(midi, i))
+    const session = new PracticeSession(buildPracticeSteps(melody))
+    play(session, loadPianoSequence())
+    expect(session.getSnapshot()).toMatchObject({ index: 7, step: null, wrongTotal: 0 })
+  })
+
   it('đánh sai thì giữ nguyên nốt hiện tại và đếm số lần sai', () => {
     const session = createSession()
     session.apply(compareNote(62, 60))
