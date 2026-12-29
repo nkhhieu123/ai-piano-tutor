@@ -58,13 +58,15 @@ function hasNote(peaks: SpectralPeak[], hz: number): boolean {
   return [2, 3, 4, 5].filter((n) => findPeakNear(peaks, n * hz, CHORD_TOLERANCE)).length >= 3
 }
 
-/**
- * Kiểm tra hợp âm dựa trên các nốt đã biết trước: mỗi nốt phải có âm cơ bản trong phổ
- * và những âm do lần đánh này tạo ra gần như đều thuộc về các nốt đó.
- */
-function matchChord(peaks: SpectralPeak[], fresh: SpectralPeak[], targets: number[]): MatchResult {
-  const frequencies = targets.map(midiToHz)
-  const heard = targets.filter((_, i) => hasNote(peaks, frequencies[i]))
+/** Số thứ tự hoạ âm của `hz` so với `fundamental`; 0 nếu không phải hoạ âm. */
+function harmonicNumber(hz: number, fundamental: number): number {
+  const n = Math.round(hz / fundamental)
+  const matches = n >= 1 && n <= CHORD_MAX_HARMONIC && Math.abs(hz / (n * fundamental) - 1) <= CHORD_TOLERANCE
+  return matches ? n : 0
+}
+
+/** Các âm do lần đánh này tạo ra có đều thuộc về các nốt cho trước không (không có phím bấm lạc). */
+function belongsTo(fresh: SpectralPeak[], frequencies: number[]): boolean {
   let total = 0
   let explained = 0
   let strongest = 0
@@ -72,19 +74,35 @@ function matchChord(peaks: SpectralPeak[], fresh: SpectralPeak[], targets: numbe
   for (const { hz, amplitude } of fresh) {
     total += amplitude
     strongest = Math.max(strongest, amplitude)
-    const belongs = frequencies.some((f) => {
-      const n = Math.round(hz / f)
-      return n >= 1 && n <= CHORD_MAX_HARMONIC && Math.abs(hz / (n * f) - 1) <= CHORD_TOLERANCE
-    })
-    if (belongs) explained += amplitude
+    if (frequencies.some((f) => harmonicNumber(hz, f) > 0)) explained += amplitude
     else strongestStray = Math.max(strongestStray, amplitude)
   }
-  if (total === 0) return { verdict: 'ignored', reason: 'no-pitch', heard: [] }
-  if (explained / total < CHORD_MIN_EXPLAINED || strongestStray > strongest * CHORD_STRAY_RATIO) {
-    return { verdict: 'wrong', reason: 'wrong-note', heard }
-  }
+  return total > 0 && explained / total >= CHORD_MIN_EXPLAINED && strongestStray <= strongest * CHORD_STRAY_RATIO
+}
+
+/**
+ * Kiểm tra hợp âm dựa trên các nốt đã biết trước: mỗi nốt phải có âm cơ bản trong phổ
+ * và những âm do lần đánh này tạo ra gần như đều thuộc về các nốt đó.
+ */
+function matchChord({ peaks, freshPeaks }: NoteDetection, targets: number[]): MatchResult {
+  if (freshPeaks.length === 0) return { verdict: 'ignored', reason: 'no-pitch', heard: [] }
+  const frequencies = targets.map(midiToHz)
+  const heard = targets.filter((_, i) => hasNote(peaks, frequencies[i]))
+  if (!belongsTo(freshPeaks, frequencies)) return { verdict: 'wrong', reason: 'wrong-note', heard }
   if (heard.length < targets.length) return { verdict: 'partial', reason: 'missing-notes', heard }
   return { verdict: 'correct', reason: 'match', heard }
+}
+
+/**
+ * Nốt đơn đánh trong lúc hợp âm khác còn ngân: YIN không tách được, nhưng biết trước nốt cần
+ * đánh thì có thể xét riêng những âm vừa mạnh lên. Phải có âm cơ bản, hoặc cả âm bội 2 và 3
+ * (chỉ có âm bội chẵn nghĩa là nốt cao hơn một quãng tám).
+ */
+function isTargetOverRinging({ peaks, freshPeaks }: NoteDetection, target: number): boolean {
+  const hz = midiToHz(target)
+  if (!findPeakNear(peaks, hz, CHORD_TOLERANCE) || !belongsTo(freshPeaks, [hz])) return false
+  const harmonics = new Set(freshPeaks.map((p) => harmonicNumber(p.hz, hz)))
+  return harmonics.has(1) || (harmonics.has(2) && harmonics.has(3))
 }
 
 /**
@@ -97,10 +115,17 @@ export function matchDetection(
   options: MatchOptions = DEFAULT_MATCH_OPTIONS,
 ): MatchResult {
   const doubt = checkConfidence(note, options)
+  if (targets.length > 1) {
+    const result = matchChord(note, targets)
+    // Hợp âm trầm dày có thể trông giống tiếng ồn; nếu khớp đủ từ 3 nốt thì chắc chắn không phải ồn.
+    const certain = doubt === 'not-piano' && result.verdict === 'correct' && targets.length >= 3
+    return doubt && !certain ? { verdict: 'ignored', reason: doubt, heard: [] } : result
+  }
   if (doubt) return { verdict: 'ignored', reason: doubt, heard: [] }
-  if (targets.length > 1) return matchChord(note.peaks, note.freshPeaks, targets)
-  if (note.midi === null) return { verdict: 'ignored', reason: 'no-pitch', heard: [] }
-  if (note.stability < options.minStability) return { verdict: 'ignored', reason: 'unstable', heard: [] }
+  if (note.midi === null || note.stability < options.minStability) {
+    if (isTargetOverRinging(note, targets[0])) return compareNote(targets[0], targets[0])
+    return { verdict: 'ignored', reason: note.midi === null ? 'no-pitch' : 'unstable', heard: [] }
+  }
   if (Math.abs(note.cents) > options.toleranceCents) {
     return { verdict: 'ignored', reason: 'off-pitch', heard: [note.midi] }
   }

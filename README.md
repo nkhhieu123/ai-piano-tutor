@@ -105,7 +105,7 @@ giữ nguyên và đếm số lần sai. Có thể chọn tay, quay lại nốt 
 
 Lưu ý khi dùng microphone:
 
-- Hợp âm được kiểm tra theo các nốt đã biết trước. Nốt thiếu hoặc thừa trùng âm bội của nốt khác (thường là cách
-  đúng một quãng tám) có thể không bị phát hiện. Muốn chắc chắn, hãy tập từng tay hoặc dùng đàn MIDI.
+- Hợp âm được kiểm tra theo các nốt đã biết trước. Nốt thiếu hoặc sai trùng âm bội của nốt khác (thường là cách
+  một quãng tám hoặc quãng năm) có thể không bị phát hiện. Muốn chắc chắn, hãy tập từng tay hoặc dùng đàn MIDI.
 - Nên để loa nhỏ hoặc dùng tai nghe. Phím bấm trên màn hình không được tính là đánh đàn.
 - Đánh nhanh hơn khoảng 5–6 nốt mỗi giây có thể bị sót nốt.

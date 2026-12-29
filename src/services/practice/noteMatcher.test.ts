@@ -48,12 +48,14 @@ describe('ngưỡng sai số cao độ', () => {
 })
 
 describe('độ tin cậy của tín hiệu', () => {
+  /** Các âm vừa đánh không thuộc về nốt cần đánh */
+  const unrelated = [{ hz: 311, amplitude: 0.05 }]
   it.each([
     ['không phải piano', { source: 'other' as const }, 'not-piano'],
     ['âm quá ngắn', { source: 'unclear' as const }, 'unclear'],
     ['quá nhỏ', { levelDb: -58 }, 'too-quiet'],
-    ['cao độ không ổn định', { stability: 0.3 }, 'unstable'],
-    ['không có cao độ', { midi: null, stability: 0 }, 'no-pitch'],
+    ['cao độ không ổn định', { stability: 0.3, freshPeaks: unrelated }, 'unstable'],
+    ['không có cao độ', { midi: null, stability: 0, freshPeaks: unrelated }, 'no-pitch'],
   ])('%s: bỏ qua dù cao độ trùng nốt cần đánh', (_, over, reason) => {
     expect(matchDetection(detection(over), [60])).toEqual({ verdict: 'ignored', reason, heard: [] })
   })
@@ -99,5 +101,36 @@ describe('so sánh nốt nghe từ đàn piano thật', () => {
 
   it('đánh hợp âm khi chỉ cần một nốt: không xác nhận', () => {
     expect(matchDetection(chords[1], [60]).verdict).not.toBe('correct')
+  })
+})
+
+describe('hai tay cùng chơi (số liệu đo từ đàn piano thật)', () => {
+  const peaks = (...list: [number, number][]) => list.map(([hz, amplitude]) => ({ hz, amplitude }))
+  const chordRinging = peaks([330, 0.04], [131, 0.03], [196, 0.03], [165, 0.02])
+  /** Đánh lại E4 khi E4 và hợp âm C3–E3–G3 còn ngân: chỉ các âm bội tăng rõ */
+  const e4Again = detection({
+    midi: 64,
+    stability: 0.11,
+    freshPeaks: peaks([660, 0.032], [990, 0.012], [2328, 0.008], [1322, 0.007]),
+    peaks: [...chordRinging, ...peaks([660, 0.032], [990, 0.012])],
+  })
+
+  it('nhận ra E4 đánh trên nền hợp âm còn ngân', () => {
+    expect(matchDetection(e4Again, [64]).verdict).toBe('correct')
+  })
+
+  it('không nhầm sang nốt khác hoặc quãng tám khác', () => {
+    for (const other of [48, 52, 55, 60, 63, 65, 67, 76]) expect(matchDetection(e4Again, [other]).verdict).toBe('ignored')
+    // Đánh E5: chỉ có âm bội chẵn của E4
+    const e5 = { ...e4Again, freshPeaks: peaks([660, 0.05], [1320, 0.02], [2640, 0.01]) }
+    expect(matchDetection(e5, [64]).verdict).toBe('ignored')
+  })
+
+  const lowPeaks = peaks([293, 0.08], [123, 0.072], [98, 0.067], [147, 0.058], [440, 0.033], [246, 0.028])
+  const lowChord = detection({ midi: null, stability: 0, source: 'other', peaks: lowPeaks, freshPeaks: lowPeaks })
+
+  it('hợp âm trầm dày bị phân loại nhầm là tiếng ồn vẫn được nhận khi khớp đủ nốt', () => {
+    expect(matchDetection(lowChord, [43, 47, 50, 62]).verdict).toBe('correct')
+    expect(matchDetection(lowChord, [43, 48, 50, 62])).toMatchObject({ verdict: 'ignored', reason: 'not-piano' })
   })
 })
