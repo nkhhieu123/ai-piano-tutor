@@ -38,7 +38,7 @@ describe('AnalysisPanel', () => {
       />,
     )
     expect(screen.getByTestId('analysis-pitch')).toHaveTextContent('Tần số 261.6 Hz')
-    expect(screen.getByTestId('analysis-note')).toHaveTextContent('Nốt C · MIDI 60 (0 cent)')
+    expect(screen.getByTestId('analysis-note')).toHaveTextContent('Nốt C4 · MIDI 60 (0 cent)')
     expect(screen.getByTestId('analysis-peaks')).toHaveTextContent('Đỉnh phổ 523 · 261 · 1312 · 1049 Hz')
   })
 

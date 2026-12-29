@@ -1,6 +1,6 @@
 import type { LiveAnalysis } from '../hooks/useAudioAnalysis'
 import type { SoundSource } from '../services/analysis/sourceClassifier'
-import { pitchClassOf } from '../services/music/noteUtils'
+import { midiToNoteName } from '../services/music/noteUtils'
 import { hzToMidi } from '../services/music/pitchMath'
 
 /** Số đỉnh phổ hiển thị, từ mạnh đến yếu */
@@ -12,11 +12,11 @@ const SOURCE_LABEL: Record<SoundSource, { text: string; className: string }> = {
   unclear: { text: 'Chưa rõ', className: '' },
 }
 
-/** Ví dụ: "C · MIDI 60 (+3 cent)" */
+/** Tên nốt kèm quãng tám, ví dụ: "C4 · MIDI 60 (+3 cent)" */
 function describePitch(hz: number): string {
   const { midi, cents } = hzToMidi(hz)
   const rounded = Math.round(cents)
-  return `${pitchClassOf(midi)} · MIDI ${midi} (${rounded > 0 ? '+' : ''}${rounded} cent)`
+  return `${midiToNoteName(midi)} · MIDI ${midi} (${rounded > 0 ? '+' : ''}${rounded} cent)`
 }
 
 interface AnalysisPanelProps {
