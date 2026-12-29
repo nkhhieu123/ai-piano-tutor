@@ -46,6 +46,22 @@ describe('ngưỡng sai số cao độ', () => {
   })
 })
 
+describe('độ tin cậy của tín hiệu', () => {
+  it.each([
+    ['không phải piano', { source: 'other' as const }, 'not-piano'],
+    ['âm quá ngắn', { source: 'unclear' as const }, 'unclear'],
+    ['quá nhỏ', { levelDb: -58 }, 'too-quiet'],
+    ['cao độ không ổn định', { stability: 0.3 }, 'unstable'],
+    ['không có cao độ', { midi: null, stability: 0 }, 'no-pitch'],
+  ])('%s: bỏ qua dù cao độ trùng nốt cần đánh', (_, over, reason) => {
+    expect(matchDetection(detection(over), 60)).toEqual({ verdict: 'ignored', reason, heard: [] })
+  })
+
+  it('tín hiệu không tin cậy cũng không bị tính là đánh sai', () => {
+    expect(matchDetection(detection({ source: 'other', midi: 65 }), 60).verdict).toBe('ignored')
+  })
+})
+
 describe('so sánh nốt nghe từ đàn piano thật', () => {
   it('nốt đơn: đúng với chính nó, sai với nốt lân cận và quãng tám khác', () => {
     PIANO_SEQUENCE.slice(0, -1).forEach(({ midis: [played] }, i) => {
