@@ -100,6 +100,13 @@ describe('luyện tập qua microphone (đàn piano thật)', () => {
     expect([progress(), requestedNote()]).toEqual(['Đã xong 1/3', 'D4'])
     playIntoMicrophone(recording.slice(2.9 * TEST_SAMPLE_RATE)) // các nốt khác D4
     expect([progress(), requestedNote()]).toEqual(['Đã xong 1/3', 'D4'])
+    fireEvent.click(screen.getByRole('button', { name: 'Nốt trước' }))
+    expect(requestedNote()).toBe('C4')
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ qua' }))
+    expect(requestedNote()).toBe('E4')
+    fireEvent.click(screen.getByRole('button', { name: 'Làm lại từ đầu' }))
+    expect([progress(), requestedNote()]).toEqual(['Đã xong 0/3', 'C4'])
     fireEvent.click(screen.getByRole('button', { name: 'Dừng luyện tập' }))
     expect(screen.getByRole('button', { name: /Phát$|Tiếp tục/ })).toBeEnabled()
   })

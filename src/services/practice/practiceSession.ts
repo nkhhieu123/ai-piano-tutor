@@ -105,6 +105,18 @@ export class PracticeSession {
     })
   }
 
+  /** Chuyển tới một bước bất kỳ để tập lại (giữ các nốt đã hoàn thành và tổng số lần sai). */
+  goTo(index: number): void {
+    const target = Math.min(Math.max(Math.trunc(index), 0), Math.max(this.steps.length - 1, 0))
+    this.update({ index: target, step: this.steps[target] ?? null, wrongAtStep: 0, feedback: null })
+  }
+
+  /** Làm lại từ đầu, xoá kết quả cũ. */
+  restart(): void {
+    this.update({ completed: new Set(), wrongTotal: 0 })
+    this.goTo(0)
+  }
+
   private update(patch: Partial<PracticeSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch }
     this.listeners.forEach((l) => l())

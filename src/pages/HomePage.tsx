@@ -84,6 +84,7 @@ export default function HomePage() {
     mic.start()
     practice.start()
   }
+  const seek = practice.active ? practice.seek : player.seek
   const stopPractice = () => {
     player.seek(practice.time)
     practice.stop()
@@ -157,6 +158,9 @@ export default function HomePage() {
         onStart={startPractice}
         onStop={stopPractice}
         onHandChange={practice.setHand}
+        onPrevious={practice.previous}
+        onSkip={practice.skip}
+        onRestart={practice.restart}
       />
       <NoteInfoPanel current={guide.current} upcoming={guide.upcoming} />
       {mic.status === 'on' && <AnalysisPanel analysis={analysis} />}
@@ -170,7 +174,7 @@ export default function HomePage() {
             pixelsPerSecond={pixelsPerSecond}
             beatSeconds={beatSeconds}
             beatsPerBar={song.timeSignature[0]}
-            onScrollTime={player.seek}
+            onScrollTime={seek}
             onZoomChange={setPixelsPerSecond}
           />
         ) : (
@@ -187,7 +191,7 @@ export default function HomePage() {
           onKeyUp={audio.noteOff}
         />
       </Panel>
-      <ProgressBar currentTime={currentTime} duration={player.duration} onSeek={player.seek} />
+      <ProgressBar currentTime={currentTime} duration={player.duration} onSeek={seek} />
     </div>
   )
 }

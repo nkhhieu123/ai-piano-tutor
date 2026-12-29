@@ -127,4 +127,29 @@ describe('PracticeSession', () => {
     const snap = session.getSnapshot()
     expect([snap.index, snap.completed.size, snap.wrongTotal]).toEqual([0, 0, 0])
   })
+
+  it('thử lại: đánh sai nhiều lần rồi đánh đúng vẫn được chuyển', () => {
+    const session = createSession()
+    for (let t = 1; t <= 5; t++) session.submitDetection(detection(61, t))
+    expect(session.getSnapshot()).toMatchObject({ index: 0, wrongAtStep: 5 })
+    session.submitDetection(detection(60, 6))
+    expect(session.getSnapshot()).toMatchObject({ index: 1, wrongAtStep: 0, wrongTotal: 5 })
+  })
+
+  it('quay lại nốt trước, bỏ qua nốt và làm lại từ đầu', () => {
+    const session = createSession()
+    session.goTo(-1)
+    expect(session.getSnapshot().index).toBe(0)
+    session.submitDetection(detection(60, 1))
+    session.submitDetection(detection(60, 2)) // sai ở D4
+    session.goTo(0)
+    expect(session.getSnapshot()).toMatchObject({ index: 0, wrongAtStep: 0, wrongTotal: 1, feedback: null })
+    session.goTo(2)
+    session.submitDetection(detection(64, 3))
+    expect(session.getSnapshot()).toMatchObject({ index: 3, step: null })
+    expect([...session.getSnapshot().completed].sort()).toEqual([0, 2])
+    session.restart()
+    expect(session.getSnapshot()).toMatchObject({ index: 0, wrongTotal: 0 })
+    expect(session.getSnapshot().completed.size).toBe(0)
+  })
 })

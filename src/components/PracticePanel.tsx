@@ -9,6 +9,9 @@ interface PracticePanelProps {
   onStart: () => void
   onStop: () => void
   onHandChange: (hand: HandFilter) => void
+  onPrevious: () => void
+  onSkip: () => void
+  onRestart: () => void
 }
 
 const HAND_OPTIONS: { value: HandFilter; label: string }[] = [
@@ -25,8 +28,13 @@ export default function PracticePanel({
   onStart,
   onStop,
   onHandChange,
+  onPrevious,
+  onSkip,
+  onRestart,
 }: PracticePanelProps) {
-  const { total, completed, step } = snapshot
+  const { index, total, completed, step } = snapshot
+  const smallButton =
+    'h-8 rounded-md border border-surface-600 bg-surface-800 px-2.5 text-slate-200 hover:border-accent disabled:cursor-not-allowed disabled:opacity-40'
   return (
     <section
       aria-label="Luyện tập"
@@ -58,9 +66,22 @@ export default function PracticePanel({
         </select>
       </label>
       {active && (
-        <span data-testid="practice-progress" className="tabular-nums">
-          {step ? `Đã xong ${completed.size}/${total}` : `Hoàn thành ${completed.size}/${total}`}
-        </span>
+        <>
+          <span data-testid="practice-progress" className="tabular-nums">
+            {step ? `Đã xong ${completed.size}/${total}` : `Hoàn thành ${completed.size}/${total}`}
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" className={smallButton} onClick={onPrevious} disabled={index === 0}>
+              Nốt trước
+            </button>
+            <button type="button" className={smallButton} onClick={onSkip} disabled={index >= total - 1}>
+              Bỏ qua
+            </button>
+            <button type="button" className={smallButton} onClick={onRestart}>
+              Làm lại từ đầu
+            </button>
+          </div>
+        </>
       )}
     </section>
   )

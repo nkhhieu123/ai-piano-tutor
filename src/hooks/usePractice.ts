@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import type { NoteDetection } from '../services/analysis/noteRecognizer'
 import { PracticeSession } from '../services/practice/practiceSession'
-import { buildPracticeSteps, type HandFilter } from '../services/practice/practiceSteps'
+import { buildPracticeSteps, stepIndexAt, type HandFilter } from '../services/practice/practiceSteps'
 import type { NoteEvent } from '../types'
 import { buildGuide } from './useNoteGuide'
 
@@ -24,6 +24,11 @@ export function usePractice(notes: readonly NoteEvent[], duration: number) {
     [active, session],
   )
 
+  const previous = useCallback(() => session.goTo(session.getSnapshot().index - 1), [session])
+  const skip = useCallback(() => session.goTo(session.getSnapshot().index + 1), [session])
+  const restart = useCallback(() => session.restart(), [session])
+  const seek = useCallback((time: number) => session.goTo(stepIndexAt(steps, time)), [session, steps])
+
   return {
     active,
     hand,
@@ -36,5 +41,9 @@ export function usePractice(notes: readonly NoteEvent[], duration: number) {
     stop,
     setHand,
     submitDetection,
+    previous,
+    skip,
+    restart,
+    seek,
   }
 }
