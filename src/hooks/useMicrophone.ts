@@ -34,7 +34,8 @@ export function useMicrophone() {
   const displayLevel = isOn ? level : { rms: 0, peak: 0 }
 
   const start = useCallback(() => void microphone.start(), [])
+  const stop = useCallback(() => microphone.stop(), [])
   const toggle = useCallback(() => void microphone.toggle(), [])
 
-  return { ...state, level: displayLevel, start, toggle, supported: microphone.isSupported() }
+  return { ...state, level: displayLevel, start, stop, toggle, supported: microphone.isSupported() }
 }

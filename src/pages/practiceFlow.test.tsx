@@ -32,6 +32,7 @@ vi.mock('../services/audio/microphone', () => ({
     },
     stop: () => {
       mic.state = { ...mic.state, status: 'off' }
+      mic.notify()
     },
     toggle: async () => {},
   },
@@ -125,7 +126,7 @@ describe('luyện tập bằng đàn MIDI', () => {
     const press = (midi: number) => act(() => piano.send(0x90, midi, 90))
     const release = (midi: number) => act(() => piano.send(0x80, midi, 0))
     await openSong([60, 62, 64])
-    fireEvent.click(screen.getByRole('button', { name: 'Kết nối' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Đàn MIDI' }))
     await waitFor(() => expect(screen.getByTestId('midi-status')).toHaveTextContent('Digital Piano'))
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
 
@@ -139,5 +140,37 @@ describe('luyện tập bằng đàn MIDI', () => {
       release(midi)
     }
     expect(progress()).toBe('Hoàn thành 3/3')
+  })
+
+  it('chuyển qua lại giữa MIDI và microphone: chỉ nguồn đang chọn được tính', async () => {
+    const piano = new FakeMidiInput('p1', 'Digital Piano')
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      configurable: true,
+      value: async () => new FakeMidiAccess(piano).asAccess(),
+    })
+    await openSong([33, 60, 69])
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
+    await waitFor(() => expect(mic.chunk).not.toBeNull())
+    playIntoMicrophone(loadPianoSequence().slice(0, 1.9 * TEST_SAMPLE_RATE)) // A1
+    expect(progress()).toBe('Đã xong 1/3')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Đàn MIDI' }))
+    await waitFor(() => expect(screen.getByTestId('midi-status')).toHaveTextContent('Digital Piano'))
+    expect(mic.state.status).toBe('off')
+    act(() => piano.send(0x90, 60, 90))
+    expect(progress()).toBe('Đã xong 2/3')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Microphone' }))
+    await waitFor(() => expect(mic.state.status).toBe('on'))
+    act(() => piano.send(0x90, 69, 90)) // đã ngắt MIDI
+    expect(progress()).toBe('Đã xong 2/3')
+  })
+
+  it('trình duyệt không hỗ trợ Web MIDI: báo lỗi và vẫn dùng được microphone', async () => {
+    await openSong([60])
+    fireEvent.click(screen.getByRole('radio', { name: 'Đàn MIDI' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('không hỗ trợ Web MIDI')
+    fireEvent.click(screen.getByRole('radio', { name: 'Microphone' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

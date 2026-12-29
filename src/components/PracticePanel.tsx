@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react'
+import type { InputSource } from '../hooks/usePractice'
 import type { PracticeSnapshot } from '../services/practice/practiceSession'
 import type { HandFilter } from '../services/practice/practiceSteps'
 
 interface PracticePanelProps {
   active: boolean
   available: boolean
+  source: InputSource
   hand: HandFilter
   snapshot: PracticeSnapshot
   /** Trạng thái thiết bị nhận nốt */
   inputStatus?: ReactNode
   onStart: () => void
   onStop: () => void
+  onSourceChange: (source: InputSource) => void
   onHandChange: (hand: HandFilter) => void
   onPrevious: () => void
   onSkip: () => void
@@ -23,14 +26,21 @@ const HAND_OPTIONS: { value: HandFilter; label: string }[] = [
   { value: 'left', label: 'Tay trái' },
 ]
 
+const SOURCE_OPTIONS: { value: InputSource; label: string }[] = [
+  { value: 'microphone', label: 'Microphone' },
+  { value: 'midi', label: 'Đàn MIDI' },
+]
+
 export default function PracticePanel({
   active,
   available,
+  source,
   hand,
   snapshot,
   inputStatus,
   onStart,
   onStop,
+  onSourceChange,
   onHandChange,
   onPrevious,
   onSkip,
@@ -69,6 +79,20 @@ export default function PracticePanel({
           ))}
         </select>
       </label>
+      <div role="radiogroup" aria-label="Cách nhận nốt" className="flex rounded-md border border-surface-600 bg-surface-800 p-0.5">
+        {SOURCE_OPTIONS.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={source === o.value}
+            onClick={() => onSourceChange(o.value)}
+            className={`h-6 rounded px-2.5 ${source === o.value ? 'bg-accent font-semibold text-surface-950' : 'text-slate-300 hover:text-white'}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
       {inputStatus}
       {active && (
         <>

@@ -20,7 +20,7 @@ import { useMicrophone } from '../hooks/useMicrophone'
 import { useMidiInput } from '../hooks/useMidiInput'
 import { useMidiPlayer } from '../hooks/useMidiPlayer'
 import { useNoteGuide } from '../hooks/useNoteGuide'
-import { usePractice } from '../hooks/usePractice'
+import { usePractice, type InputSource } from '../hooks/usePractice'
 import { usePianoAudio } from '../hooks/usePianoAudio'
 import { useSongLoader } from '../hooks/useSongLoader'
 import { appConfig } from '../services/config'
@@ -82,9 +82,24 @@ export default function HomePage() {
   const playbackGuide = useNoteGuide(notes, player.currentTime)
   const guide = practice.active ? practice.guide : playbackGuide
   const currentTime = practice.active ? practice.time : player.currentTime
+  /** Bật thiết bị đang chọn và tắt thiết bị kia để hai nguồn không lẫn nhau. */
+  const activateSource = (source: InputSource) => {
+    if (source === 'midi') {
+      mic.stop()
+      midi.start()
+    } else {
+      midi.stop()
+      mic.start()
+    }
+  }
+  const changeSource = (source: InputSource) => {
+    practice.setSource(source)
+    if (practice.active || source === 'midi') activateSource(source)
+    else midi.stop()
+  }
   const startPractice = () => {
     player.pause()
-    mic.start()
+    activateSource(practice.source)
     practice.start()
   }
   const seek = practice.active ? practice.seek : player.seek
@@ -153,14 +168,25 @@ export default function HomePage() {
           )}
         </div>
       )}
+      {practice.source === 'midi' && midi.error && (
+        <div role="alert" className="border-b border-amber-900 bg-amber-950/50 px-4 py-1.5 text-xs text-amber-200">
+          {midi.error}
+        </div>
+      )}
       <PracticePanel
         active={practice.active}
         available={practice.available}
+        source={practice.source}
         hand={practice.hand}
         snapshot={practice.snapshot}
-        inputStatus={<MidiStatus status={midi.status} devices={midi.devices} error={midi.error} onConnect={midi.start} />}
+        inputStatus={
+          practice.source === 'midi' && (
+            <MidiStatus status={midi.status} devices={midi.devices} error={midi.error} onConnect={midi.start} />
+          )
+        }
         onStart={startPractice}
         onStop={stopPractice}
+        onSourceChange={changeSource}
         onHandChange={practice.setHand}
         onPrevious={practice.previous}
         onSkip={practice.skip}
