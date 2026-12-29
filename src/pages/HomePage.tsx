@@ -43,12 +43,12 @@ function songSubtitle(song: Song | null): string {
 export default function HomePage() {
   const audio = usePianoAudio()
   const mic = useMicrophone()
-  const midi = useMidiInput()
   const loader = useSongLoader()
   const { song } = loader
   const player = useMidiPlayer(song)
   const notes = song?.notes ?? NO_NOTES
   const practice = usePractice(notes, player.duration)
+  const midi = useMidiInput(practice.submitKey)
   const analysis = useAudioAnalysis(mic.status === 'on', practice.submitDetection)
   const [rangeId, setRangeId] = useState(KEY_RANGE_PRESETS[0].id)
   const range = useMemo(
@@ -191,6 +191,7 @@ export default function HomePage() {
         <PianoKeyboard
           range={range}
           requestedKeys={guide.requestedKeys}
+          activeKeys={midi.pressedKeys}
           onKeyDown={audio.noteOn}
           onKeyUp={audio.noteOff}
         />

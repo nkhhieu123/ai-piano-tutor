@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import type { NoteDetection } from '../services/analysis/noteRecognizer'
+import type { MidiNoteMessage } from '../services/midi/midiInput'
 import { PracticeSession } from '../services/practice/practiceSession'
 import { buildPracticeSteps, stepIndexAt, type HandFilter } from '../services/practice/practiceSteps'
 import type { NoteEvent } from '../types'
@@ -24,6 +25,13 @@ export function usePractice(notes: readonly NoteEvent[], duration: number) {
     [active, session],
   )
 
+  const submitKey = useCallback(
+    ({ type, midi }: MidiNoteMessage) => {
+      if (type === 'off') session.releaseKey(midi)
+      else if (active) session.pressKey(midi)
+    },
+    [active, session],
+  )
   const previous = useCallback(() => session.goTo(session.getSnapshot().index - 1), [session])
   const skip = useCallback(() => session.goTo(session.getSnapshot().index + 1), [session])
   const restart = useCallback(() => session.restart(), [session])
@@ -41,6 +49,7 @@ export function usePractice(notes: readonly NoteEvent[], duration: number) {
     stop,
     setHand,
     submitDetection,
+    submitKey,
     previous,
     skip,
     restart,

@@ -153,3 +153,38 @@ describe('PracticeSession', () => {
     expect(session.getSnapshot().completed.size).toBe(0)
   })
 })
+
+describe('PracticeSession với đàn MIDI', () => {
+  const index = (s: PracticeSession) => s.getSnapshot().index
+
+  it('chỉ đúng phím và đúng quãng tám mới được chuyển', () => {
+    const session = createSession()
+    session.pressKey(62)
+    session.pressKey(72)
+    expect(session.getSnapshot()).toMatchObject({ index: 0, wrongTotal: 2, feedback: { reason: 'wrong-octave' } })
+    session.pressKey(60)
+    expect(index(session)).toBe(1)
+  })
+
+  it('giữ phím không tự qua nốt giống hệt kế tiếp, phải nhấn lại', () => {
+    const session = new PracticeSession(buildPracticeSteps([note(60, 0), note(60, 1)]))
+    session.pressKey(60)
+    expect(index(session)).toBe(1)
+    session.releaseKey(60)
+    expect(index(session)).toBe(1)
+    session.pressKey(60)
+    expect(index(session)).toBe(2)
+  })
+
+  it('hợp âm cần giữ đủ các phím cùng lúc', () => {
+    const session = new PracticeSession(buildPracticeSteps([note(60, 0), note(64, 0), note(67, 0), note(62, 1)]))
+    session.pressKey(60)
+    session.pressKey(64)
+    expect(session.getSnapshot()).toMatchObject({ index: 0, wrongTotal: 0, feedback: { verdict: 'partial', heard: [60, 64] } })
+    session.releaseKey(60)
+    session.pressKey(67)
+    expect(index(session)).toBe(0)
+    session.pressKey(60)
+    expect(index(session)).toBe(1)
+  })
+})

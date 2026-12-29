@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { AudioChunk } from '../services/audio/audioCapture'
 import type { MicState } from '../services/audio/microphone'
 import { feed, loadPianoSequence, TEST_SAMPLE_RATE } from '../test/audio'
+import { FakeMidiAccess, FakeMidiInput } from '../test/midi'
 import HomePage from './HomePage'
 
 const mic = vi.hoisted(() => ({
@@ -109,5 +110,34 @@ describe('luyện tập qua microphone (đàn piano thật)', () => {
     expect([progress(), requestedNote()]).toEqual(['Đã xong 0/3', 'C4'])
     fireEvent.click(screen.getByRole('button', { name: 'Dừng luyện tập' }))
     expect(screen.getByRole('button', { name: /Phát$|Tiếp tục/ })).toBeEnabled()
+  })
+})
+
+describe('luyện tập bằng đàn MIDI', () => {
+  afterEach(() => Reflect.deleteProperty(navigator, 'requestMIDIAccess'))
+
+  it('đọc chính xác phím được nhấn và chuyển nốt khi đúng', async () => {
+    const piano = new FakeMidiInput('p1', 'Digital Piano')
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      configurable: true,
+      value: async () => new FakeMidiAccess(piano).asAccess(),
+    })
+    const press = (midi: number) => act(() => piano.send(0x90, midi, 90))
+    const release = (midi: number) => act(() => piano.send(0x80, midi, 0))
+    await openSong([60, 62, 64])
+    fireEvent.click(screen.getByRole('button', { name: 'Kết nối' }))
+    await waitFor(() => expect(screen.getByTestId('midi-status')).toHaveTextContent('Digital Piano'))
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu luyện tập' }))
+
+    press(62)
+    expect(screen.getByRole('button', { name: 'D4' })).toHaveAttribute('aria-pressed', 'true')
+    expect([progress(), requestedNote()]).toEqual(['Đã xong 0/3', 'C4'])
+    release(62)
+    expect(screen.getByRole('button', { name: 'D4' })).toHaveAttribute('aria-pressed', 'false')
+    for (const midi of [60, 62, 64]) {
+      press(midi)
+      release(midi)
+    }
+    expect(progress()).toBe('Hoàn thành 3/3')
   })
 })

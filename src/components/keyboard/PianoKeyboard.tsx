@@ -7,6 +7,8 @@ export interface PianoKeyboardProps {
   range: KeyRange
   /** Phím đang được yêu cầu đánh (tô sáng theo tay). */
   requestedKeys?: ReadonlyMap<number, Hand>
+  /** Phím đang được nhấn trên đàn thật (MIDI). */
+  activeKeys?: ReadonlySet<number>
   onKeyDown?: (midi: number) => void
   onKeyUp?: (midi: number) => void
   showLabels?: boolean
@@ -35,6 +37,7 @@ function keyClass(key: KeyGeometry, pressed: boolean, requested: Hand | undefine
 function PianoKeyboard({
   range,
   requestedKeys,
+  activeKeys,
   onKeyDown,
   onKeyUp,
   showLabels = true,
@@ -114,7 +117,7 @@ function PianoKeyboard({
       {layout.keys.map((key) => {
         const name = midiToNoteName(key.midi)
         const requested = requestedKeys?.get(key.midi)
-        const isPressed = pressed.has(key.midi)
+        const isPressed = pressed.has(key.midi) || Boolean(activeKeys?.has(key.midi))
         const pitch = pitchClassOf(key.midi)
         const isC = pitch === 'C'
         return (

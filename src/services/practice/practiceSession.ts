@@ -1,5 +1,5 @@
 import type { NoteDetection } from '../analysis/noteRecognizer'
-import { matchDetection, type MatchResult } from './noteMatcher'
+import { compareNote, matchDetection, type MatchResult } from './noteMatcher'
 import type { PracticeStep } from './practiceSteps'
 
 /** Hai lần bắt đầu gần nhau hơn mức này (giây) thuộc cùng một lần đánh, ví dụ hợp âm rải nhẹ */
@@ -34,6 +34,8 @@ export class PracticeSession {
   private feedbackId = 0
   /** Lần đánh gần nhất đã được kết luận đúng hoặc sai */
   private lastStrike: { midis: number[]; startTime: number } | null = null
+  /** Phím của bước hiện tại đang được giữ trên đàn MIDI */
+  private heldTargets = new Set<number>()
   private listeners = new Set<() => void>()
 
   private readonly steps: readonly PracticeStep[]
@@ -72,6 +74,29 @@ export class PracticeSession {
       this.lastStrike = { midis: note.midi === null ? midis : [...midis, note.midi], startTime: note.startTime }
     }
     this.apply(result)
+  }
+
+  /**
+   * Nhận một phím vừa nhấn trên đàn MIDI: chính xác tuyệt đối nên không cần kiểm tra độ tin cậy.
+   * Hợp âm được xác nhận khi mọi phím của nó cùng được giữ.
+   */
+  pressKey(midi: number): void {
+    const { step } = this.snapshot
+    if (!step) return
+    const targets = step.notes.map((n) => n.midi)
+    if (!targets.includes(midi)) {
+      const sameName = targets.find((t) => (t - midi) % 12 === 0)
+      this.apply(compareNote(midi, sameName ?? targets[0]))
+      return
+    }
+    this.heldTargets.add(midi)
+    const heard = targets.filter((t) => this.heldTargets.has(t))
+    const complete = heard.length === targets.length
+    this.apply({ verdict: complete ? 'correct' : 'partial', reason: complete ? 'match' : 'missing-notes', heard })
+  }
+
+  releaseKey(midi: number): void {
+    this.heldTargets.delete(midi)
   }
 
   /** Tiếng ngân của nốt vừa đánh bị nhận lại lần nữa, không phải một lần đánh mới. */
@@ -118,6 +143,8 @@ export class PracticeSession {
   }
 
   private update(patch: Partial<PracticeSnapshot>) {
+    // Sang bước mới phải nhấn phím mới, phím đang giữ từ bước trước không được tính.
+    if (patch.index !== undefined) this.heldTargets.clear()
     this.snapshot = { ...this.snapshot, ...patch }
     this.listeners.forEach((l) => l())
   }
