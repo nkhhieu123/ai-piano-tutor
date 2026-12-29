@@ -29,4 +29,15 @@ describe('PracticeSession', () => {
     expect([...session.getSnapshot().completed]).toEqual([0])
     expect(listener).toHaveBeenCalled()
   })
+
+  it('đánh sai thì giữ nguyên nốt hiện tại và đếm số lần sai', () => {
+    const session = createSession()
+    session.apply(compareNote(62, 60))
+    session.apply(compareNote(72, 60))
+    const snap = session.getSnapshot()
+    expect(snap.step!.notes[0].name).toBe('C4')
+    expect(snap.completed.size).toBe(0)
+    expect([snap.wrongAtStep, snap.wrongTotal]).toEqual([2, 2])
+    expect(snap.feedback).toMatchObject({ id: 2, reason: 'wrong-octave', heard: [72], expected: [60] })
+  })
 })

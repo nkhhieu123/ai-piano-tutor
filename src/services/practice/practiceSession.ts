@@ -1,6 +1,14 @@
 import type { MatchResult } from './noteMatcher'
 import type { PracticeStep } from './practiceSteps'
 
+/** Kết quả của lần đánh gần nhất, để hiển thị cho người dùng. */
+export interface PracticeFeedback extends MatchResult {
+  /** Tăng dần, để phân biệt hai lần đánh giống hệt nhau */
+  id: number
+  /** Các nốt cần đánh lúc đó */
+  expected: number[]
+}
+
 export interface PracticeSnapshot {
   /** Bước hiện tại */
   index: number
@@ -8,15 +16,28 @@ export interface PracticeSnapshot {
   total: number
   /** Chỉ số các bước đã đánh đúng */
   completed: ReadonlySet<number>
+  /** Số lần đánh sai ở bước hiện tại / cả buổi */
+  wrongAtStep: number
+  wrongTotal: number
+  feedback: PracticeFeedback | null
 }
 
 /** Điều khiển tiến độ luyện tập: giữ bước hiện tại và quyết định khi nào hoàn thành. */
 export class PracticeSession {
   private snapshot: PracticeSnapshot
+  private feedbackId = 0
   private listeners = new Set<() => void>()
 
   constructor(steps: readonly PracticeStep[]) {
-    this.snapshot = { index: 0, step: steps[0] ?? null, total: steps.length, completed: new Set() }
+    this.snapshot = {
+      index: 0,
+      step: steps[0] ?? null,
+      total: steps.length,
+      completed: new Set(),
+      wrongAtStep: 0,
+      wrongTotal: 0,
+      feedback: null,
+    }
   }
 
   getSnapshot = (): PracticeSnapshot => this.snapshot
@@ -28,8 +49,12 @@ export class PracticeSession {
 
   /** Xử lý kết quả so sánh của một lần đánh. */
   apply(result: MatchResult): void {
-    if (!this.snapshot.step) return
+    const { step, wrongAtStep, wrongTotal } = this.snapshot
+    if (!step) return
+    this.update({ feedback: { ...result, id: ++this.feedbackId, expected: step.notes.map((n) => n.midi) } })
     if (result.verdict === 'correct') this.complete()
+    // Sai: giữ nguyên bước hiện tại, chỉ đếm số lần sai.
+    if (result.verdict === 'wrong') this.update({ wrongAtStep: wrongAtStep + 1, wrongTotal: wrongTotal + 1 })
   }
 
   private complete() {
