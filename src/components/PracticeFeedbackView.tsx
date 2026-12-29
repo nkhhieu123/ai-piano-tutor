@@ -23,7 +23,7 @@ interface Status {
 }
 
 function describe(feedback: PracticeFeedback | null, finished: boolean): Status {
-  if (finished) return { kind: 'finished', label: 'HOÀN THÀNH', detail: 'Bạn đã đánh xong cả bài' }
+  if (finished) return { kind: 'finished', label: 'HOÀN THÀNH', detail: 'Đã tới cuối bài' }
   if (!feedback) return { kind: 'waiting', label: 'ĐANG CHỜ', detail: 'Hãy đánh nốt được yêu cầu' }
   const expected = feedback.expected.map(midiToNoteName).join(' ')
   switch (feedback.verdict) {
@@ -65,6 +65,10 @@ export default function PracticeFeedbackView({ snapshot }: PracticeFeedbackViewP
       <div role="status" data-testid="practice-status" data-status={status.kind} className="flex items-center gap-3">
         <span className={`rounded-md px-3 py-1 text-sm font-bold ${STATUS_CLASS[status.kind]}`}>{status.label}</span>
         <span className="text-xs text-slate-300">{status.detail}</span>
+      </div>
+      <div data-testid="practice-wrong" className="text-xs text-slate-400 tabular-nums">
+        Đánh sai: <strong className={snapshot.wrongAtStep > 0 ? 'text-red-400' : 'text-slate-200'}>{snapshot.wrongAtStep}</strong>{' '}
+        ở nốt này · <strong className="text-slate-200">{snapshot.wrongTotal}</strong> cả bài
       </div>
     </div>
   )

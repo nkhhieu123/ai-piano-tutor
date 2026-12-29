@@ -94,6 +94,7 @@ describe('luyện tập qua microphone (đàn piano thật)', () => {
     expect(screen.getByRole('button', { name: 'Phát' })).toBeDisabled()
     playIntoMicrophone(loadPianoSequence())
     expect(progress()).toBe('Hoàn thành 7/7')
+    expect(screen.getByTestId('practice-wrong')).toHaveTextContent('0 cả bài')
   })
 
   it('đánh sai: giữ nguyên nốt cần đánh', async () => {
@@ -162,6 +163,7 @@ describe('luyện tập bằng đàn MIDI', () => {
       release(midi)
     }
     expect(progress()).toBe('Hoàn thành 3/3')
+    expect(screen.getByTestId('practice-wrong')).toHaveTextContent('1 cả bài')
     expect(sound.playSamples).toHaveBeenCalledTimes(4)
   })
 

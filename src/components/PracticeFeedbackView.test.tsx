@@ -64,4 +64,9 @@ describe('PracticeFeedbackView', () => {
     expect(screen.getByTestId('practice-status')).toHaveAttribute('data-status', kind)
     expect(screen.getByTestId('practice-status')).toHaveTextContent(text)
   })
+
+  it('hiển thị số lần đánh sai', () => {
+    render(<PracticeFeedbackView snapshot={snapshot({ wrongAtStep: 2, wrongTotal: 5 })} />)
+    expect(screen.getByTestId('practice-wrong')).toHaveTextContent('Đánh sai: 2 ở nốt này · 5 cả bài')
+  })
 })
