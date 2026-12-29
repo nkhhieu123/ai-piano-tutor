@@ -10,7 +10,7 @@ const MAX_HZ = 6000
 const COMPRESSION = 1000
 const HISTORY = 20
 const THRESHOLD_RATIO = 1.8
-const THRESHOLD_OFFSET = 0.12
+const THRESHOLD_OFFSET = 0.05
 /** Hai lần đánh gần nhất cách nhau ít nhất (giây) */
 const MIN_INTERVAL = 0.07
 /**

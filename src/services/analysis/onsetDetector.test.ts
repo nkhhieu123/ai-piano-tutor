@@ -21,6 +21,11 @@ describe('phát hiện bắt đầu nốt (đàn piano thật)', () => {
     times.forEach((t, i) => expect(Math.abs(t - PIANO_SEQUENCE[i].start)).toBeLessThan(0.04))
   })
 
+  it('nghe được khi đánh rất nhẹ', () => {
+    const soft = loadPianoSequence().map((v) => v * 0.15)
+    expect(onsetTimes(mix(soft, whiteNoise(8, -65)))).toHaveLength(PIANO_SEQUENCE.length)
+  })
+
   it('không báo nốt khi chỉ có nhiễu ổn định', () => {
     for (const seed of [1, 2, 3]) expect(onsetTimes(whiteNoise(6, -40, seed))).toEqual([])
   })
