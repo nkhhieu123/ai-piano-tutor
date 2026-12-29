@@ -2,6 +2,11 @@ import type { NoteDetection } from '../analysis/noteRecognizer'
 import { matchDetection, type MatchResult } from './noteMatcher'
 import type { PracticeStep } from './practiceSteps'
 
+/** Hai lần bắt đầu gần nhau hơn mức này (giây) thuộc cùng một lần đánh, ví dụ hợp âm rải nhẹ */
+const DUPLICATE_WINDOW = 0.1
+/** Đánh lại cùng một nốt phải làm âm to lên ít nhất bấy nhiêu dB; nếu không, đó chỉ là tiếng ngân */
+const MIN_RESTRIKE_RISE_DB = 2.5
+
 /** Kết quả của lần đánh gần nhất, để hiển thị cho người dùng. */
 export interface PracticeFeedback extends MatchResult {
   /** Tăng dần, để phân biệt hai lần đánh giống hệt nhau */
@@ -27,6 +32,8 @@ export interface PracticeSnapshot {
 export class PracticeSession {
   private snapshot: PracticeSnapshot
   private feedbackId = 0
+  /** Lần đánh gần nhất đã được kết luận đúng hoặc sai */
+  private lastStrike: { midis: number[]; startTime: number } | null = null
   private listeners = new Set<() => void>()
 
   constructor(steps: readonly PracticeStep[]) {
@@ -54,13 +61,24 @@ export class PracticeSession {
    */
   submitDetection(note: NoteDetection): void {
     const { step } = this.snapshot
-    if (!step) return
-    this.apply(
-      matchDetection(
-        note,
-        step.notes.map((n) => n.midi),
-      ),
-    )
+    if (!step || this.isRinging(note)) return
+    const targets = step.notes.map((n) => n.midi)
+    const result = matchDetection(note, targets)
+    if (result.verdict === 'correct' || result.verdict === 'wrong') {
+      const midis = result.verdict === 'correct' ? targets : result.heard
+      this.lastStrike = { midis: note.midi === null ? midis : [...midis, note.midi], startTime: note.startTime }
+    }
+    this.apply(result)
+  }
+
+  /** Tiếng ngân của nốt vừa đánh bị nhận lại lần nữa, không phải một lần đánh mới. */
+  private isRinging(note: NoteDetection): boolean {
+    const last = this.lastStrike
+    // Mốc thời gian quay về 0 khi microphone được bật lại.
+    if (!last || note.startTime < last.startTime) return false
+    if (note.startTime - last.startTime < DUPLICATE_WINDOW) return true
+    const sameNote = note.midi === null || last.midis.includes(note.midi)
+    return sameNote && note.riseDb < MIN_RESTRIKE_RISE_DB
   }
 
   /** Xử lý kết quả so sánh của một lần đánh. */

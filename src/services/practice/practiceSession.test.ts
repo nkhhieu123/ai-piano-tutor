@@ -1,6 +1,7 @@
 import type { NoteEvent } from '../../types'
-import { feed, TEST_SAMPLE_RATE, whiteNoise } from '../../test/audio'
+import { feed, loadPianoSequence, TEST_SAMPLE_RATE, whiteNoise } from '../../test/audio'
 import { AudioAnalyzer } from '../analysis/audioAnalyzer'
+import type { NoteDetection } from '../analysis/noteRecognizer'
 import { midiToNoteName, octaveOf, pitchClassOf } from '../music/noteUtils'
 import { compareNote } from './noteMatcher'
 import { PracticeSession } from './practiceSession'
@@ -20,6 +21,18 @@ const note = (midi: number, startTime: number): NoteEvent => ({
 })
 /** Bài C4 → D4 → E4 */
 const createSession = () => new PracticeSession(buildPracticeSteps([note(60, 0), note(62, 1), note(64, 2)]))
+
+const detection = (midi: number, startTime: number, riseDb = 20): NoteDetection => ({
+  startTime,
+  midi,
+  cents: 0,
+  stability: 1,
+  source: 'piano',
+  levelDb: -25,
+  riseDb,
+  peaks: [],
+  freshPeaks: [],
+})
 
 /** Cho phiên luyện tập nghe một đoạn âm thanh qua toàn bộ chuỗi phân tích. */
 function play(session: PracticeSession, samples: Float32Array) {
@@ -55,6 +68,31 @@ describe('PracticeSession', () => {
     play(session, new Float32Array(TEST_SAMPLE_RATE * 3))
     play(session, whiteNoise(5, -45))
     expect(session.getSnapshot()).toBe(before)
+  })
+
+  it('tiếng ngân của nốt vừa đánh không bị tính thêm lần nữa', () => {
+    const session = createSession()
+    session.submitDetection(detection(65, 1))
+    expect(session.getSnapshot().wrongTotal).toBe(1)
+    session.submitDetection(detection(65, 1.05)) // cùng một lần đánh
+    session.submitDetection(detection(65, 1.6, 0.5)) // âm không to lên: tiếng ngân
+    expect(session.getSnapshot().wrongTotal).toBe(1)
+    session.submitDetection(detection(65, 2.2, 6)) // đánh lại thật
+    expect(session.getSnapshot().wrongTotal).toBe(2)
+  })
+
+  it('bật lại microphone (thời gian về 0) vẫn nghe bình thường', () => {
+    const session = createSession()
+    session.submitDetection(detection(65, 30))
+    session.submitDetection(detection(65, 0.5))
+    expect(session.getSnapshot().wrongTotal).toBe(2)
+  })
+
+  it('đàn piano thật: 7 nốt đánh sai chỉ bị đếm đúng 7 lần dù mỗi nốt đều ngân', () => {
+    const session = new PracticeSession(buildPracticeSteps([note(50, 0)]))
+    play(session, loadPianoSequence())
+    // Lần cuối là hợp âm: không có một cao độ rõ ràng nên không tính đúng hay sai.
+    expect(session.getSnapshot().wrongTotal).toBe(7)
   })
 
   it('tiếng vỗ tay không làm chuyển nốt và không tính sai', () => {
