@@ -50,7 +50,7 @@ npm run dev                  # http://localhost:5173
 - Mỗi nốt được đọc thành `pitch`, `octave`, `startTime`, `duration`, `velocity`, `track`, `hand`.
 - Tay trái/phải được xác định theo thứ tự: tên track (Right/Left, RH/LH, Treble/Bass, tay phải/trái…)
   → cao độ trung bình khi có nhiều track → không xác định (file chỉ có 1 track không tên).
-- Bài mẫu `public/midi/ode-to-joy.mid` (Beethoven, phạm vi công cộng) được tạo bằng
+- Hai bài mẫu trong `public/midi/` (*Ode to Joy* và *Twinkle Twinkle*, phạm vi công cộng) được tạo bằng
   `npm run generate:sample`.
 
 ## Điều khiển phát nhạc
@@ -92,3 +92,20 @@ Giới hạn hiện tại:
 - Nốt nhỏ dần chìm vào nhiễu sẽ được tính là kết thúc sớm hơn lúc nhả phím.
 - Hai phím cao nhất (B7, C8) chưa đọc được cao độ ổn định và có thể bị nhận là "Không phải piano".
 - Âm rất ngắn được ghi "Chưa rõ"; nhạc cụ khác hoặc tiếng bíp có cao độ cố định có thể bị nhận là piano.
+
+## Luyện tập
+
+Bấm **Bắt đầu luyện tập**: bài đứng yên ở nốt cần đánh, đánh đúng mới chuyển sang nốt kế tiếp, đánh sai thì
+giữ nguyên và đếm số lần sai. Có thể chọn tay, quay lại nốt trước, bỏ qua, làm lại từ đầu hoặc tua trên Piano Roll.
+
+| Cách nhận nốt | Đặc điểm |
+| --- | --- |
+| **Đàn MIDI** | Chính xác tuyệt đối từng phím; hợp âm cần giữ đủ các phím cùng lúc. Cần Chrome, Edge hoặc Firefox |
+| **Microphone** | Dùng cho đàn thường; kết luận sau khoảng 0,2 giây, phải đúng cả tên nốt và quãng tám |
+
+Lưu ý khi dùng microphone:
+
+- Hợp âm được kiểm tra theo các nốt đã biết trước. Nốt thiếu hoặc thừa trùng âm bội của nốt khác (thường là cách
+  đúng một quãng tám) có thể không bị phát hiện. Muốn chắc chắn, hãy tập từng tay hoặc dùng đàn MIDI.
+- Nên để loa nhỏ hoặc dùng tai nghe. Phím bấm trên màn hình không được tính là đánh đàn.
+- Đánh nhanh hơn khoảng 5–6 nốt mỗi giây có thể bị sót nốt.

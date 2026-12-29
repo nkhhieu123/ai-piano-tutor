@@ -1,9 +1,10 @@
 import { useRef } from 'react'
+import { SAMPLE_SONGS } from '../services/midi/sampleSongs'
 
 interface SongControlsProps {
   loading: boolean
   onOpenFile: (file: File) => void
-  onLoadSample: () => void
+  onLoadSample: (url: string) => void
 }
 
 /** Mở file MIDI từ máy hoặc tải bài mẫu. */
@@ -28,9 +29,22 @@ export default function SongControls({ loading, onOpenFile, onLoadSample }: Song
       <button type="button" className={btn} disabled={loading} onClick={() => inputRef.current?.click()}>
         Mở MIDI…
       </button>
-      <button type="button" className={btn} disabled={loading} onClick={onLoadSample}>
-        Bài mẫu
-      </button>
+      <select
+        aria-label="Bài mẫu"
+        className={`${btn} w-24`}
+        disabled={loading}
+        value=""
+        onChange={(e) => onLoadSample(e.target.value)}
+      >
+        <option value="" disabled>
+          Bài mẫu
+        </option>
+        {SAMPLE_SONGS.map((song) => (
+          <option key={song.url} value={song.url}>
+            {song.title}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

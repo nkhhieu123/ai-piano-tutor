@@ -1,8 +1,9 @@
 /**
- * Tạo file MIDI mẫu "Ode to Joy" (L. v. Beethoven, phạm vi công cộng)
- * với 2 track "Right Hand" (giai điệu) và "Left Hand" (hợp âm đệm).
+ * Tạo các file MIDI mẫu (phạm vi công cộng) trong public/midi:
+ * - ode-to-joy.mid (L. v. Beethoven): "Right Hand" (giai điệu) và "Left Hand" (hợp âm đệm).
+ * - twinkle.mid (dân ca Pháp): 42 nốt đơn tay phải, hợp để luyện tập bằng microphone.
  *
- * Chạy: npm run generate:sample  →  public/midi/ode-to-joy.mid
+ * Chạy: npm run generate:sample
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -73,3 +74,31 @@ for (const [chord, b] of harmony) {
 mkdirSync(dirname(output), { recursive: true })
 writeFileSync(output, Buffer.from(midi.toArray()))
 console.log(`Đã tạo ${output} (${right.notes.length} nốt tay phải, ${left.notes.length} nốt tay trái, ${midi.duration.toFixed(1)}s)`)
+
+// ---- Twinkle Twinkle Little Star: 6 câu, mỗi câu 6 nốt đen và 1 nốt trắng ----
+const phrases = [
+  ['C4', 'C4', 'G4', 'G4', 'A4', 'A4', 'G4'],
+  ['F4', 'F4', 'E4', 'E4', 'D4', 'D4', 'C4'],
+  ['G4', 'G4', 'F4', 'F4', 'E4', 'E4', 'D4'],
+  ['G4', 'G4', 'F4', 'F4', 'E4', 'E4', 'D4'],
+  ['C4', 'C4', 'G4', 'G4', 'A4', 'A4', 'G4'],
+  ['F4', 'F4', 'E4', 'E4', 'D4', 'D4', 'C4'],
+]
+const twinkle = new Midi()
+twinkle.header.setTempo(90)
+twinkle.header.timeSignatures.push({ ticks: 0, timeSignature: [4, 4] })
+twinkle.header.name = 'Twinkle Twinkle Little Star'
+twinkle.header.update()
+const tune = twinkle.addTrack()
+tune.name = 'Right Hand'
+tick = 0
+for (const phrase of phrases) {
+  phrase.forEach((note, i) => {
+    const b = i === phrase.length - 1 ? 2 : 1
+    tune.addNote({ midi: toMidi(note), ticks: tick, durationTicks: Math.round(b * PPQ * 0.95), velocity: 0.75 })
+    tick += b * PPQ
+  })
+}
+const twinkleOutput = resolve(root, 'public/midi/twinkle.mid')
+writeFileSync(twinkleOutput, Buffer.from(twinkle.toArray()))
+console.log(`Đã tạo ${twinkleOutput} (${tune.notes.length} nốt)`)

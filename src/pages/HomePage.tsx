@@ -175,7 +175,7 @@ export default function HomePage() {
         <SongControls
           loading={loader.status === 'loading'}
           onOpenFile={(f) => void loader.loadFile(f)}
-          onLoadSample={() => void loadUrl(SAMPLE_SONG_URL)}
+          onLoadSample={(url) => void loadUrl(url)}
         />
         <TransportControls
           state={player.state}

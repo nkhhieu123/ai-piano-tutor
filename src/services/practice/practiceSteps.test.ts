@@ -40,6 +40,13 @@ describe('buildPracticeSteps', () => {
     expect(buildPracticeSteps(song.notes, 'right').every((s) => s.notes.length === 1)).toBe(true)
   })
 
+  it('bài mẫu Twinkle: 42 nốt đơn', () => {
+    const song = parseMidi(readFileSync(resolve(__dirname, '../../../public/midi/twinkle.mid')))
+    const steps = buildPracticeSteps(song.notes)
+    expect(steps).toHaveLength(42)
+    expect(steps.slice(0, 7).map((s) => s.notes[0].name)).toEqual(['C4', 'C4', 'G4', 'G4', 'A4', 'A4', 'G4'])
+  })
+
   it('tìm bước gần thời điểm tua tới', () => {
     const steps = buildPracticeSteps([note(60, 0), note(62, 1), note(64, 2)])
     expect([-1, 0.4, 0.6, 9].map((t) => stepIndexAt(steps, t))).toEqual([0, 0, 1, 2])
