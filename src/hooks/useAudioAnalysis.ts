@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AudioAnalyzer, type AnalysisFrame } from '../services/analysis/audioAnalyzer'
+import type { NoteDetection } from '../services/analysis/noteRecognizer'
 import type { NoteOff } from '../services/analysis/noteSegmenter'
 import type { Onset } from '../services/analysis/onsetDetector'
 import type { SourceVerdict } from '../services/analysis/sourceClassifier'
@@ -19,6 +20,7 @@ export interface LiveAnalysis {
   pianoCount: number
   otherCount: number
   lastVerdict: SourceVerdict | null
+  lastNote: NoteDetection | null
 }
 
 /** Phân tích liên tục tín hiệu microphone khi `enabled`. */
@@ -41,6 +43,7 @@ export function useAudioAnalysis(enabled: boolean): LiveAnalysis | null {
           pianoCount: (live?.pianoCount ?? 0) + (frame.verdict?.source === 'piano' ? 1 : 0),
           otherCount: (live?.otherCount ?? 0) + (frame.verdict?.source === 'other' ? 1 : 0),
           lastVerdict: frame.verdict ?? live?.lastVerdict ?? null,
+          lastNote: frame.note ?? live?.lastNote ?? null,
         }
       })
       const now = performance.now()

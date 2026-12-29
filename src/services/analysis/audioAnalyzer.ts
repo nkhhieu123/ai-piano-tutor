@@ -1,5 +1,6 @@
 import { FrameAssembler } from './frameAssembler'
 import { HighPassFilter, NoiseGate, rmsOf, toDb } from './noiseFilter'
+import { NoteRecognizer, type NoteDetection } from './noteRecognizer'
 import { NoteSegmenter, type NoteOff } from './noteSegmenter'
 import { OnsetDetector, type Onset } from './onsetDetector'
 import { estimatePitch, findSpectralPeaks, MAX_PITCH_HZ, MIN_PITCH_HZ, type Pitch, type SpectralPeak } from './pitchDetector'
@@ -31,9 +32,11 @@ export interface AnalysisFrame {
   peaks: SpectralPeak[]
   /** Kết luận piano / âm khác, có sau khi âm bắt đầu khoảng 0,2 giây */
   verdict: SourceVerdict | null
+  /** Kết luận về lần đánh vừa rồi, mỗi lần đánh đúng một lần */
+  note: NoteDetection | null
 }
 
-/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt → tần số → nguồn âm. */
+/** Chuỗi xử lý: mẫu thô → lọc thông cao → khung → cổng nhiễu → bắt đầu/kết thúc nốt → tần số → nguồn âm → nốt nhạc. */
 export class AudioAnalyzer {
   private readonly highPass: HighPassFilter
   private readonly assembler = new FrameAssembler(FRAME_SIZE, HOP_SIZE)
@@ -43,6 +46,7 @@ export class AudioAnalyzer {
   private readonly yin: YinDetector
   private readonly onsets: OnsetDetector
   private readonly classifier = new SourceClassifier()
+  private readonly recognizer = new NoteRecognizer()
   private readonly segmenter = new NoteSegmenter()
   readonly sampleRate: number
 
@@ -68,9 +72,19 @@ export class AudioAnalyzer {
     // Không tốn công phân tích tần số khi chỉ có nhiễu nền.
     const longSpectrum = open ? this.longSpectrum.magnitudes(frame) : null
     const peaks = longSpectrum ? findSpectralPeaks(longSpectrum, this.sampleRate, { maxPeaks: MAX_PEAKS }) : []
-    const pitch = estimatePitch(this.yin, frame, peaks)
+    const yin = open ? this.yin.detect(frame) : null
+    const pitch = estimatePitch(yin, peaks)
     const tonality = () => (longSpectrum ? tonalityOf(longSpectrum, peaks, this.sampleRate) : 0)
     const verdict = this.classifier.update(time, peaks, tonality, onset, offset)
-    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset, pitch, peaks, verdict }
+    const note = this.recognizer.update({
+      time,
+      levelDb,
+      signal: open,
+      yinHz: pitch?.hz ?? null,
+      peaks,
+      onset,
+      verdict,
+    })
+    return { time, levelDb, noiseFloorDb: floorDb, signal: open, onset, offset, pitch, peaks, verdict, note }
   }
 }

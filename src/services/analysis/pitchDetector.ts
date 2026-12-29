@@ -1,5 +1,3 @@
-import type { YinDetector } from './yin'
-
 export interface Pitch {
   /** Tần số cơ bản (Hz) */
   hz: number
@@ -34,21 +32,20 @@ function interpolate(y: ArrayLike<number>, i: number): [number, number] {
  * Tần số cơ bản của khung, kết hợp YIN với các đỉnh phổ (đã xếp giảm dần).
  * Trả về null nếu không có nốt đơn rõ ràng, ví dụ nhiễu hoặc hợp âm.
  */
-export function estimatePitch(detector: YinDetector, frame: Float32Array, peaks: SpectralPeak[]): Pitch | null {
+export function estimatePitch(yin: Pitch | null, peaks: SpectralPeak[]): Pitch | null {
   if (peaks.length === 0) return null
   if (peaks[0].hz > HIGH_PITCH_HZ) {
     const total = peaks.reduce((sum, p) => sum + p.amplitude, 0)
     const clarity = peaks[0].amplitude / total
     return clarity >= 0.5 ? { hz: peaks[0].hz, clarity } : null
   }
-  const pitch = detector.detect(frame)
-  if (!pitch) return null
+  if (!yin) return null
   // Hợp âm có thể tạo chu kỳ chung thấp hơn mọi nốt; nốt thật phải có hoạ âm 1–3.
   const supported = peaks.some(({ hz }) => {
-    const harmonic = Math.round(hz / pitch.hz)
-    return harmonic >= 1 && harmonic <= 3 && Math.abs(hz - harmonic * pitch.hz) < Math.max(0.03 * hz, 6)
+    const harmonic = Math.round(hz / yin.hz)
+    return harmonic >= 1 && harmonic <= 3 && Math.abs(hz - harmonic * yin.hz) < Math.max(0.03 * hz, 6)
   })
-  return supported ? pitch : null
+  return supported ? yin : null
 }
 
 /** Các đỉnh phổ mạnh nhất, xếp theo biên độ giảm dần. */

@@ -3,13 +3,14 @@ import type { LiveAnalysis } from '../hooks/useAudioAnalysis'
 import AnalysisPanel from './AnalysisPanel'
 
 const analysis: LiveAnalysis = {
-  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null, offset: null, pitch: null, peaks: [], verdict: null },
+  frame: { time: 1, levelDb: -20.4, noiseFloorDb: -61.6, signal: true, onset: null, offset: null, pitch: null, peaks: [], verdict: null, note: null },
   onsetCount: 0,
   lastOnset: null,
   lastOffset: null,
   pianoCount: 0,
   otherCount: 0,
   lastVerdict: null,
+  lastNote: null,
 }
 
 describe('AnalysisPanel', () => {
@@ -50,6 +51,14 @@ describe('AnalysisPanel', () => {
     expect(screen.getByTestId('analysis-source')).toHaveTextContent('Nguồn âm Đàn piano (piano 1 · khác 0)')
     rerender(<AnalysisPanel analysis={{ ...analysis, otherCount: 2, lastVerdict: { ...verdict, source: 'other' } }} />)
     expect(screen.getByTestId('analysis-source')).toHaveTextContent('Nguồn âm Không phải piano (piano 0 · khác 2)')
+  })
+
+  it('hiển thị độ ổn định của nốt vừa nghe', () => {
+    const { rerender } = render(<AnalysisPanel analysis={analysis} />)
+    expect(screen.getByTestId('analysis-stability')).toHaveTextContent('Vừa nghe —')
+    const lastNote = { startTime: 1, midi: 60, cents: 2, stability: 0.9, source: 'piano' as const, levelDb: -20, riseDb: 30, peaks: [] }
+    rerender(<AnalysisPanel analysis={{ ...analysis, lastNote }} />)
+    expect(screen.getByTestId('analysis-stability')).toHaveTextContent('Vừa nghe C4, ổn định 90%')
   })
 
   it('hiển thị lần đánh nốt gần nhất', () => {

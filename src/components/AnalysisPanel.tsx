@@ -36,7 +36,7 @@ export default function AnalysisPanel({ analysis }: AnalysisPanelProps) {
 }
 
 function AnalysisDetails({ analysis }: { analysis: LiveAnalysis }) {
-  const { frame, lastOnset, lastOffset, lastVerdict } = analysis
+  const { frame, lastOnset, lastOffset, lastVerdict, lastNote } = analysis
   const source = lastVerdict && SOURCE_LABEL[lastVerdict.source]
   const peaks = frame.peaks.slice(0, SHOWN_PEAKS).map((p) => Math.round(p.hz))
 
@@ -60,6 +60,12 @@ function AnalysisDetails({ analysis }: { analysis: LiveAnalysis }) {
         <span data-testid="analysis-source" className="w-72">
           Nguồn âm <span className={source?.className}>{source?.text ?? '—'}</span> (piano {analysis.pianoCount} · khác{' '}
           {analysis.otherCount})
+        </span>
+        <span data-testid="analysis-stability" className="w-48">
+          Vừa nghe{' '}
+          {lastNote?.midi != null
+            ? `${midiToNoteName(lastNote.midi)}, ổn định ${Math.round(lastNote.stability * 100)}%`
+            : '—'}
         </span>
         <span data-testid="analysis-onset">
           {lastOnset
